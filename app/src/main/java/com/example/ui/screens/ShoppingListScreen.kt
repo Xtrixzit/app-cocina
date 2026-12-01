@@ -98,6 +98,25 @@ fun ShoppingListScreen(
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
 
     val commonUnits = UnitConverter.allShoppingUnits
+    val pantryIndex = remember(pantryItems) {
+        SampleContentLocalizer.indexPantry(pantryItems)
+    }
+    val allItems = (shoppingUiState as? UiState.Success)?.data.orEmpty()
+    val purchasedItems = remember(allItems) { allItems.filter { it.isPurchased } }
+    val pendingItems = remember(allItems) { allItems.filter { !it.isPurchased } }
+    val (totalEstCost, pendingEstCost) = remember(allItems, pendingItems, pantryIndex) {
+        val total = allItems.sumOf { item ->
+            val match = pantryIndex.findMatch(item.name)
+            val rate = UnitConverter.unitCostInTargetUnit(match, item.unit)
+            if (rate > 0.0) rate * item.quantity else 0.0
+        }
+        val pending = pendingItems.sumOf { item ->
+            val match = pantryIndex.findMatch(item.name)
+            val rate = UnitConverter.unitCostInTargetUnit(match, item.unit)
+            if (rate > 0.0) rate * item.quantity else 0.0
+        }
+        total to pending
+    }
 
     val onAddItem = {
         if (newItemName.isNotBlank()) {
@@ -319,10 +338,6 @@ fun ShoppingListScreen(
                     }
                 }
                 is UiState.Success -> {
-                    val allItems = state.data
-                    val purchasedItems = allItems.filter { it.isPurchased }
-                    val pendingItems = allItems.filter { !it.isPurchased }
-
                     item(key = "shopping_filter_tabs") {
                         Row(
                             modifier = Modifier
@@ -395,16 +410,6 @@ fun ShoppingListScreen(
                             }
                         }
                     } else {
-                        val totalEstCost = allItems.sumOf { item ->
-                            val match = pantryItems.find { SampleContentLocalizer.sameItemName(it.name, item.name) }
-                            val rate = UnitConverter.unitCostInTargetUnit(match, item.unit)
-                            if (rate > 0.0) rate * item.quantity else 0.0
-                        }
-                        val pendingEstCost = pendingItems.sumOf { item ->
-                            val match = pantryItems.find { SampleContentLocalizer.sameItemName(it.name, item.name) }
-                            val rate = UnitConverter.unitCostInTargetUnit(match, item.unit)
-                            if (rate > 0.0) rate * item.quantity else 0.0
-                        }
                         if (totalEstCost > 0.0) {
                             item(key = "shopping_est_total") {
                                 Text(
@@ -453,9 +458,7 @@ fun ShoppingListScreen(
                         }
 
                         items(activeList, key = { it.id }) { item ->
-                            val matchingPantry = pantryItems.find {
-                                SampleContentLocalizer.sameItemName(it.name, item.name)
-                            }
+                            val matchingPantry = pantryIndex.findMatch(item.name)
                             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                 ShoppingItemCard(
                                     item = item,

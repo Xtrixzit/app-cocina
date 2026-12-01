@@ -21,6 +21,7 @@ object ImageUtils {
 
     private const val MAX_DIMENSION_PX = 480
     private const val MAX_BYTES = 42_000
+    private val dataUriByteCache = android.util.LruCache<String, ByteArray>(32)
 
     const val REF_TORTILLA = "res://img_ref_tortilla_patatas"
     const val REF_PASTA = "res://img_ref_pasta_pollo"
@@ -240,9 +241,12 @@ object ImageUtils {
         val trimmed = imageUrl.trim()
         resolveBundledDrawableOrNull(trimmed)?.let { return it }
         if (trimmed.startsWith("data:image", ignoreCase = true) && trimmed.contains("base64,")) {
+            dataUriByteCache.get(trimmed)?.let { return it }
             val base64Part = trimmed.substringAfter("base64,")
             return try {
-                Base64.decode(base64Part, Base64.DEFAULT)
+                val decoded = Base64.decode(base64Part, Base64.DEFAULT)
+                dataUriByteCache.put(trimmed, decoded)
+                decoded
             } catch (_: Exception) {
                 trimmed
             }

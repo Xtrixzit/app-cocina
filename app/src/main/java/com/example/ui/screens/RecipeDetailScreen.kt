@@ -107,6 +107,17 @@ import com.example.util.SampleContentLocalizer
 import com.example.util.UnitConverter
 import java.util.Locale
 
+private data class IngredientCostDetail(
+    val ingredient: RecipeIngredient,
+    val pantryItem: PantryItem?,
+    val convertedStock: Double,
+    val scaledAmount: Double,
+    val unitCost: Double,
+    val lineTotal: Double,
+    val sourceLabel: String,
+    val isFromPantry: Boolean
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecipeDetailScreen(
@@ -137,54 +148,59 @@ fun RecipeDetailScreen(
     val completedSteps = remember { mutableStateListOf<Int>() }
 
     val scaleFactor = targetServings.toDouble() / recipe.servings.coerceAtLeast(1)
-
-    var missingIngredientsCount = 0
-    var totalProductionCost = 0.0
-
-    data class IngredientCostDetail(
-        val ingredient: RecipeIngredient,
-        val scaledAmount: Double,
-        val unitCost: Double,
-        val lineTotal: Double,
-        val sourceLabel: String,
-        val isFromPantry: Boolean
-    )
+    val pantryIndex = remember(pantryItems) {
+        SampleContentLocalizer.indexPantry(pantryItems)
+    }
 
     val labelPantry = stringResource(R.string.recipe_detail_origin_pantry)
     val labelManual = stringResource(R.string.recipe_detail_origin_manual)
     val labelNoCost = stringResource(R.string.recipe_detail_origin_none)
 
-    val costBreakdown = recipe.ingredients.map { ing ->
-        val needed = ing.amount * scaleFactor
-        val inStockItem = pantryItems.find { SampleContentLocalizer.sameItemName(it.name, ing.name) }
-        val inStockConverted = UnitConverter.availableInTargetUnit(inStockItem, ing.unit)
-        if (inStockConverted + 0.0001 < needed) {
-            missingIngredientsCount++
-        }
+    val (costBreakdown, missingIngredientsCount, totalProductionCost) = remember(
+        recipe,
+        scaleFactor,
+        pantryIndex,
+        labelPantry,
+        labelManual,
+        labelNoCost
+    ) {
+        var missingAcc = 0
+        var totalCostAcc = 0.0
+        val breakdown = recipe.ingredients.map { ing ->
+            val needed = ing.amount * scaleFactor
+            val inStockItem = pantryIndex.findMatch(ing.name)
+            val inStockConverted = UnitConverter.availableInTargetUnit(inStockItem, ing.unit)
+            if (inStockConverted + 0.0001 < needed) {
+                missingAcc++
+            }
 
-        val pantryUnitCost = UnitConverter.unitCostInTargetUnit(inStockItem, ing.unit)
-        val effectiveUnitCost = when {
-            pantryUnitCost > 0.0 -> pantryUnitCost
-            ing.manualUnitCost > 0.0 -> ing.manualUnitCost
-            else -> 0.0
-        }
-        val lineCost = needed * effectiveUnitCost
-        totalProductionCost += lineCost
+            val pantryUnitCost = UnitConverter.unitCostInTargetUnit(inStockItem, ing.unit)
+            val effectiveUnitCost = when {
+                pantryUnitCost > 0.0 -> pantryUnitCost
+                ing.manualUnitCost > 0.0 -> ing.manualUnitCost
+                else -> 0.0
+            }
+            val lineCost = needed * effectiveUnitCost
+            totalCostAcc += lineCost
 
-        val sourceLabel = when {
-            pantryUnitCost > 0.0 -> labelPantry
-            ing.manualUnitCost > 0.0 -> labelManual
-            else -> labelNoCost
-        }
+            val sourceLabel = when {
+                pantryUnitCost > 0.0 -> labelPantry
+                ing.manualUnitCost > 0.0 -> labelManual
+                else -> labelNoCost
+            }
 
-        IngredientCostDetail(
-            ingredient = ing,
-            scaledAmount = needed,
-            unitCost = effectiveUnitCost,
-            lineTotal = lineCost,
-            sourceLabel = sourceLabel,
-            isFromPantry = pantryUnitCost > 0.0
-        )
+            IngredientCostDetail(
+                ingredient = ing,
+                pantryItem = inStockItem,
+                convertedStock = inStockConverted,
+                scaledAmount = needed,
+                unitCost = effectiveUnitCost,
+                lineTotal = lineCost,
+                sourceLabel = sourceLabel,
+                isFromPantry = pantryUnitCost > 0.0
+            )
+        }
+        Triple(breakdown, missingAcc, totalCostAcc)
     }
 
     val costPerServing = if (targetServings > 0) totalProductionCost / targetServings else 0.0
@@ -252,6 +268,9 @@ fun RecipeDetailScreen(
             val effectivePhotoUri = recipe.imageUrl.ifBlank {
                 ImageUtils.defaultUriForCategory(recipe.category)
             }
+            val heroImageModel = remember(effectivePhotoUri) {
+                ImageUtils.toImageModel(effectivePhotoUri)
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -262,7 +281,7 @@ fun RecipeDetailScreen(
                 contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
-                    model = ImageUtils.toImageModel(effectivePhotoUri),
+                    model = heroImageModel,
                     contentDescription = stringResource(R.string.recipe_detail_photo_cd, recipe.title),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -716,15 +735,14 @@ fun RecipeDetailScreen(
                     }
                 }
 
-                recipe.ingredients.forEach { ingredient ->
-                    val scaledAmount = ingredient.amount * scaleFactor
+                costBreakdown.forEach { detail ->
+                    val ingredient = detail.ingredient
+                    val scaledAmount = detail.scaledAmount
                     val formattedScaled = formatQty(scaledAmount)
                     val displayRecipeUnit = LocalizedLabels.unit(context, ingredient.unit)
 
-                    val inStockItem = pantryItems.find {
-                        SampleContentLocalizer.sameItemName(it.name, ingredient.name)
-                    }
-                    val convertedStock = UnitConverter.availableInTargetUnit(inStockItem, ingredient.unit)
+                    val inStockItem = detail.pantryItem
+                    val convertedStock = detail.convertedStock
                     val isSufficient = convertedStock + 0.0001 >= scaledAmount
 
                     Card(

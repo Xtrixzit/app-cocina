@@ -26,6 +26,7 @@ import com.example.util.LocaleHelper
 import com.example.util.SampleContentLocalizer
 import com.example.util.SecurityUtils
 import com.example.util.UnitConverter
+import androidx.room.withTransaction
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -37,6 +38,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -120,6 +122,15 @@ class CookingRepository(
     suspend fun clearSessionOnSignOut() = withContext(Dispatchers.IO) {
         bootstrappedKey = null
         AppShortcutsUpdater.clearShortcuts(appContext)
+    }
+
+    private suspend fun commitBatchedWrites(ops: List<(WriteBatch) -> Unit>) {
+        if (ops.isEmpty()) return
+        for (chunk in ops.chunked(450)) {
+            val batch = firestore.batch()
+            chunk.forEach { op -> op(batch) }
+            batch.commit().await()
+        }
     }
 
     // --- SNAPSHOT FETCHERS (Google Cloud vs Local Guest) ---
@@ -250,18 +261,22 @@ class CookingRepository(
     private suspend fun purgeLegacyCloudStartersIfNeeded(uid: String) {
         val scopeKey = "cloud:$uid"
         if (AppSettingsPreferences.hasCleanedLegacyStarters(appContext, scopeKey)) return
+        val ops = mutableListOf<(WriteBatch) -> Unit>()
         val cloudRecipes = getRecipesSnapshot(uid, isGuestMode = false)
         for (recipe in cloudRecipes) {
             if (SampleContentLocalizer.isLegacyStarterRecipe(recipe) && SecurityUtils.isValidDocId(recipe.id)) {
-                recipesCol(uid).document(recipe.id).delete().await()
+                val docRef = recipesCol(uid).document(recipe.id)
+                ops.add { batch -> batch.delete(docRef) }
             }
         }
         val cloudPantry = getPantryItemsSnapshot(uid, isGuestMode = false)
         for (item in cloudPantry) {
             if (SampleContentLocalizer.isLegacyStarterPantryItem(item) && SecurityUtils.isValidDocId(item.id)) {
-                pantryCol(uid).document(item.id).delete().await()
+                val docRef = pantryCol(uid).document(item.id)
+                ops.add { batch -> batch.delete(docRef) }
             }
         }
+        commitBatchedWrites(ops)
         AppSettingsPreferences.markLegacyStartersCleaned(appContext, scopeKey)
     }
 
@@ -614,9 +629,7 @@ class CookingRepository(
 
                 if (syncToPantry && toSave.name.isNotBlank()) {
                     val existingPantry = pantryDao.getAllPantryItemsList().map { it.toDomain() }
-                    val match = existingPantry.find {
-                        SampleContentLocalizer.sameItemName(it.name, toSave.name)
-                    }
+                    val match = SampleContentLocalizer.indexPantry(existingPantry).findMatch(toSave.name)
                     if (match != null) {
                         val qtyInPantryUnit = UnitConverter.convert(toSave.quantity, toSave.unit, match.unit) ?: toSave.quantity
                         updatePantryStock(GUEST_USER_ID, match.id, qtyInPantryUnit, isGuestMode = true).getOrThrow()
@@ -657,9 +670,7 @@ class CookingRepository(
             if (syncToPantry && item.name.isNotBlank()) {
                 val existingPantry = pantryCol(uid).get(Source.DEFAULT).await()
                     .toObjects(PantryItem::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                val match = existingPantry.find {
-                    SampleContentLocalizer.sameItemName(it.name, item.name)
-                }
+                val match = SampleContentLocalizer.indexPantry(existingPantry).findMatch(item.name)
                 if (match != null) {
                     val qtyInPantryUnit = UnitConverter.convert(item.quantity, item.unit, match.unit) ?: item.quantity
                     updatePantryStock(uid, match.id, qtyInPantryUnit, isGuestMode = false).getOrThrow()
@@ -773,9 +784,7 @@ class CookingRepository(
                 shoppingDao.updateQuantity(itemId, clamped)
                 if (itemName != null) {
                     val existingPantry = pantryDao.getAllPantryItemsList().map { it.toDomain() }
-                    val match = existingPantry.find {
-                        SampleContentLocalizer.sameItemName(it.name, itemName)
-                    }
+                    val match = SampleContentLocalizer.indexPantry(existingPantry).findMatch(itemName)
                     if (match != null) {
                         val qtyInPantryUnit = if (!itemUnit.isNullOrBlank()) {
                             UnitConverter.convert(clamped, itemUnit, match.unit) ?: clamped
@@ -804,9 +813,7 @@ class CookingRepository(
             if (itemName != null) {
                 val existingPantry = pantryCol(uid).get(Source.DEFAULT).await()
                     .toObjects(PantryItem::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                val match = existingPantry.find {
-                    SampleContentLocalizer.sameItemName(it.name, itemName)
-                }
+                val match = SampleContentLocalizer.indexPantry(existingPantry).findMatch(itemName)
                 if (match != null) {
                     val qtyInPantryUnit = if (!itemUnit.isNullOrBlank()) {
                         UnitConverter.convert(clamped, itemUnit, match.unit) ?: clamped
@@ -852,9 +859,14 @@ class CookingRepository(
 
         try {
             val uid = requireCloudUserId(userId)
-            for (item in items.filter { it.isPurchased && SecurityUtils.isValidDocId(it.id) }) {
-                shoppingCol(uid).document(item.id).delete().await()
-            }
+            val ops = items
+                .filter { it.isPurchased && SecurityUtils.isValidDocId(it.id) }
+                .map { item ->
+                    val ref = shoppingCol(uid).document(item.id)
+                    val op: (WriteBatch) -> Unit = { batch -> batch.delete(ref) }
+                    op
+                }
+            commitBatchedWrites(ops)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -872,34 +884,94 @@ class CookingRepository(
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val uid = if (isGuestMode) GUEST_USER_ID else requireCloudUserId(userId)
+            val mutablePantry = currentPantry.toMutableList()
+            val runningQtyById = currentPantry.associate { it.id to it.quantity }.toMutableMap()
+            var pantryIndex = SampleContentLocalizer.indexPantry(mutablePantry)
+            val updatedExistingIds = linkedSetOf<String>()
+            val newItemsToCreate = mutableMapOf<String, PantryItem>()
+
             for (purchased in purchasedItems) {
-                val matchingPantry = currentPantry.find {
-                    SampleContentLocalizer.sameItemName(it.name, purchased.name)
-                }
+                val matchingPantry = pantryIndex.findMatch(purchased.name)
                 if (matchingPantry != null) {
+                    val baseQty = runningQtyById[matchingPantry.id] ?: matchingPantry.quantity
                     val addedInPantryUnit = UnitConverter.convert(
                         amount = purchased.quantity,
                         fromUnit = purchased.unit,
                         toUnit = matchingPantry.unit
                     ) ?: purchased.quantity
-                    val newQty = matchingPantry.quantity + addedInPantryUnit
-                    updatePantryStock(uid, matchingPantry.id, newQty, isGuestMode).getOrThrow()
+                    val newQty = clampQuantity(baseQty + addedInPantryUnit)
+                    runningQtyById[matchingPantry.id] = newQty
+                    if (newItemsToCreate.containsKey(matchingPantry.id)) {
+                        newItemsToCreate[matchingPantry.id] =
+                            newItemsToCreate.getValue(matchingPantry.id).copy(quantity = newQty)
+                    } else {
+                        updatedExistingIds.add(matchingPantry.id)
+                    }
                 } else {
-                    savePantryItem(
-                        uid,
-                        PantryItem(
-                            name = purchased.name,
-                            category = purchased.category,
-                            quantity = purchased.quantity,
-                            unit = purchased.unit,
-                            minQuantity = 0.0
-                        ),
-                        isGuestMode
-                    ).getOrThrow()
+                    val newId = sanitizeId("", "pan")
+                    val created = PantryItem(
+                        id = newId,
+                        userId = uid,
+                        name = purchased.name,
+                        category = purchased.category,
+                        quantity = clampQuantity(purchased.quantity),
+                        unit = purchased.unit,
+                        minQuantity = 0.0
+                    )
+                    mutablePantry.add(created)
+                    runningQtyById[newId] = created.quantity
+                    newItemsToCreate[newId] = created
+                    pantryIndex = SampleContentLocalizer.indexPantry(mutablePantry)
                 }
-                if (SecurityUtils.isValidDocId(purchased.id)) {
-                    deleteShoppingItem(uid, purchased.id, isGuestMode).getOrThrow()
+            }
+
+            if (isGuestMode) {
+                localDb.withTransaction {
+                    for (pantryId in updatedExistingIds) {
+                        val qty = runningQtyById[pantryId] ?: continue
+                        pantryDao.updateQuantity(pantryId, qty)
+                    }
+                    if (newItemsToCreate.isNotEmpty()) {
+                        pantryDao.insertAll(
+                            newItemsToCreate.values.map { p ->
+                                PantryEntity.fromDomain(
+                                    p.copy(
+                                        name = p.name.trim().ifBlank { defaultProductName() }.take(100),
+                                        category = p.category.trim().ifBlank { "Despensa" }.take(50),
+                                        unit = p.unit.trim().ifBlank { "unidades" }.take(30)
+                                    )
+                                )
+                            }
+                        )
+                    }
+                    for (purchased in purchasedItems) {
+                        if (SecurityUtils.isValidDocId(purchased.id)) {
+                            shoppingDao.deleteById(purchased.id)
+                        }
+                    }
                 }
+            } else {
+                val ops = mutableListOf<(WriteBatch) -> Unit>()
+                for (pantryId in updatedExistingIds) {
+                    if (!SecurityUtils.isValidDocId(pantryId)) continue
+                    val qty = runningQtyById[pantryId] ?: continue
+                    val ref = pantryCol(uid).document(pantryId)
+                    ops.add { batch ->
+                        batch.update(ref, mapOf("quantity" to qty, "updatedAt" to FieldValue.serverTimestamp()))
+                    }
+                }
+                for (created in newItemsToCreate.values) {
+                    val ref = pantryCol(uid).document(created.id)
+                    val payload = toPantryCreateMap(uid, created)
+                    ops.add { batch -> batch.set(ref, payload) }
+                }
+                for (purchased in purchasedItems) {
+                    if (SecurityUtils.isValidDocId(purchased.id)) {
+                        val ref = shoppingCol(uid).document(purchased.id)
+                        ops.add { batch -> batch.delete(ref) }
+                    }
+                }
+                commitBatchedWrites(ops)
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -922,25 +994,82 @@ class CookingRepository(
             val uid = if (isGuestMode) GUEST_USER_ID else requireCloudUserId(userId)
             val existing = getPantryItemsSnapshot(uid, isGuestMode)
 
+            fun sanitizeImported(item: PantryItem, forcedId: String): PantryItem = item.copy(
+                id = forcedId,
+                userId = uid,
+                name = item.name.trim().ifBlank { defaultProductName() }.take(100),
+                category = item.category.trim().ifBlank { "Despensa" }.take(50),
+                quantity = clampQuantity(item.quantity),
+                unit = item.unit.trim().ifBlank { "unidades" }.take(30),
+                minQuantity = clampQuantity(item.minQuantity),
+                cost = SecurityUtils.clampNonNegative(item.cost),
+                costBaseQuantity = SecurityUtils.clampNonNegative(item.costBaseQuantity),
+                expirationDate = item.expirationDate.take(50)
+            )
+
             if (!mergeMode) {
-                for (item in existing) {
-                    if (SecurityUtils.isValidDocId(item.id)) {
-                        deletePantryItem(uid, item.id, isGuestMode).getOrThrow()
+                val prepared = importedItems.map { sanitizeImported(it, sanitizeId("", "pan")) }
+                if (isGuestMode) {
+                    localDb.withTransaction {
+                        pantryDao.deleteAll()
+                        if (prepared.isNotEmpty()) {
+                            pantryDao.insertAll(prepared.map { PantryEntity.fromDomain(it) })
+                        }
                     }
-                }
-                for (imported in importedItems) {
-                    savePantryItem(uid, imported.copy(id = ""), isGuestMode).getOrThrow()
+                } else {
+                    val ops = mutableListOf<(WriteBatch) -> Unit>()
+                    for (item in existing) {
+                        if (SecurityUtils.isValidDocId(item.id)) {
+                            val ref = pantryCol(uid).document(item.id)
+                            ops.add { batch -> batch.delete(ref) }
+                        }
+                    }
+                    for (item in prepared) {
+                        val ref = pantryCol(uid).document(item.id)
+                        val payload = toPantryCreateMap(uid, item)
+                        ops.add { batch -> batch.set(ref, payload) }
+                    }
+                    commitBatchedWrites(ops)
                 }
             } else {
+                val pantryIndex = SampleContentLocalizer.indexPantry(existing)
+                val updatedQtyById = mutableMapOf<String, Double>()
+                val toInsert = mutableListOf<PantryItem>()
+
                 for (imported in importedItems) {
-                    val match = existing.find {
-                        SampleContentLocalizer.sameItemName(it.name, imported.name)
-                    }
+                    val match = pantryIndex.findMatch(imported.name)
                     if (match != null) {
-                        updatePantryStock(uid, match.id, imported.quantity, isGuestMode).getOrThrow()
+                        updatedQtyById[match.id] = clampQuantity(imported.quantity)
                     } else {
-                        savePantryItem(uid, imported.copy(id = ""), isGuestMode).getOrThrow()
+                        toInsert.add(sanitizeImported(imported, sanitizeId("", "pan")))
                     }
+                }
+
+                if (isGuestMode) {
+                    localDb.withTransaction {
+                        updatedQtyById.forEach { (id, qty) ->
+                            pantryDao.updateQuantity(id, qty)
+                        }
+                        if (toInsert.isNotEmpty()) {
+                            pantryDao.insertAll(toInsert.map { PantryEntity.fromDomain(it) })
+                        }
+                    }
+                } else {
+                    val ops = mutableListOf<(WriteBatch) -> Unit>()
+                    updatedQtyById.forEach { (id, qty) ->
+                        if (SecurityUtils.isValidDocId(id)) {
+                            val ref = pantryCol(uid).document(id)
+                            ops.add { batch ->
+                                batch.update(ref, mapOf("quantity" to qty, "updatedAt" to FieldValue.serverTimestamp()))
+                            }
+                        }
+                    }
+                    toInsert.forEach { item ->
+                        val ref = pantryCol(uid).document(item.id)
+                        val payload = toPantryCreateMap(uid, item)
+                        ops.add { batch -> batch.set(ref, payload) }
+                    }
+                    commitBatchedWrites(ops)
                 }
             }
             Result.success(Unit)
@@ -964,30 +1093,56 @@ class CookingRepository(
         try {
             val uid = if (isGuestMode) GUEST_USER_ID else requireCloudUserId(userId)
             val scale = targetServings.toDouble() / recipe.servings.coerceAtLeast(1)
-            var addedCount = 0
+            val pantryIndex = SampleContentLocalizer.indexPantry(currentPantry)
+            val remainingNativeQtyById = mutableMapOf<String, Double>()
+            val itemsToAdd = mutableListOf<ShoppingItem>()
 
             for (ingredient in recipe.ingredients) {
                 val neededAmount = Math.round(ingredient.amount * scale * 1000.0) / 1000.0
-                val matching = currentPantry.find {
-                    SampleContentLocalizer.sameItemName(it.name, ingredient.name)
+                val matching = pantryIndex.findMatch(ingredient.name)
+                val remainingSnapshot = if (matching != null) {
+                    val rem = remainingNativeQtyById[matching.id] ?: matching.quantity
+                    matching.copy(quantity = rem)
+                } else null
+                val available = UnitConverter.availableInTargetUnit(remainingSnapshot, ingredient.unit)
+
+                if (matching != null) {
+                    val remNow = remainingNativeQtyById[matching.id] ?: matching.quantity
+                    val deductNative = UnitConverter.deductAmountInPantryUnit(neededAmount, ingredient.unit, matching.unit) ?: neededAmount
+                    remainingNativeQtyById[matching.id] = (remNow - deductNative).coerceAtLeast(0.0)
                 }
-                val available = UnitConverter.availableInTargetUnit(matching, ingredient.unit)
 
                 if (available + 0.0001 < neededAmount) {
                     val shortage = Math.round((neededAmount - available) * 1000.0) / 1000.0
-                    val shoppingItem = ShoppingItem(
-                        name = ingredient.name,
-                        category = ingredient.category,
-                        quantity = shortage,
-                        unit = ingredient.unit,
-                        isPurchased = false,
-                        recipeSource = loc().getString(R.string.prod_short_servings_fmt, recipe.title, targetServings)
+                    itemsToAdd.add(
+                        ShoppingItem(
+                            id = sanitizeId("", "shop"),
+                            userId = uid,
+                            name = ingredient.name.trim().ifBlank { defaultProductName() }.take(100),
+                            category = ingredient.category.trim().ifBlank { "Despensa" }.take(50),
+                            quantity = clampQuantity(shortage),
+                            unit = ingredient.unit.trim().ifBlank { "unidades" }.take(30),
+                            isPurchased = false,
+                            recipeSource = loc().getString(R.string.prod_short_servings_fmt, recipe.title, targetServings).take(200)
+                        )
                     )
-                    saveShoppingItem(uid, shoppingItem, isGuestMode, syncToPantry = false).getOrThrow()
-                    addedCount++
                 }
             }
-            Result.success(addedCount)
+
+            if (itemsToAdd.isNotEmpty()) {
+                if (isGuestMode) {
+                    shoppingDao.insertAll(itemsToAdd.map { ShoppingEntity.fromDomain(it) })
+                } else {
+                    val ops = itemsToAdd.map { item ->
+                        val ref = shoppingCol(uid).document(item.id)
+                        val payload = toShoppingCreateMap(uid, item)
+                        val op: (WriteBatch) -> Unit = { batch -> batch.set(ref, payload) }
+                        op
+                    }
+                    commitBatchedWrites(ops)
+                }
+            }
+            Result.success(itemsToAdd.size)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1140,49 +1295,59 @@ class CookingRepository(
     suspend fun migrateGuestDataToCloud(cloudUserId: String): Result<Int> = withContext(Dispatchers.IO) {
         try {
             val uid = requireCloudUserId(cloudUserId)
-            var migrated = 0
+            val ops = mutableListOf<(WriteBatch) -> Unit>()
 
             val localRecipes = recipeDao.getAllRecipesList().map { it.toDomain() }
             val cloudRecipes = getRecipesSnapshot(uid, isGuestMode = false)
-            val cloudRecipeTitles = cloudRecipes.map { it.title.trim().lowercase() }.toSet()
+            val cloudRecipeTitles = cloudRecipes.map { it.title.trim().lowercase() }.toHashSet()
             for (r in localRecipes) {
                 if (r.title.trim().lowercase() !in cloudRecipeTitles) {
-                    saveRecipe(uid, r.copy(id = ""), isGuestMode = false).getOrThrow()
-                    migrated++
+                    val docId = sanitizeId("", "rec")
+                    val safeRecipe = sanitizeRecipeForStorage(r, docId, uid)
+                    val ref = recipesCol(uid).document(docId)
+                    val payload = toRecipeCreateMap(uid, safeRecipe)
+                    ops.add { batch -> batch.set(ref, payload) }
                 }
             }
 
             val localPantry = pantryDao.getAllPantryItemsList().map { it.toDomain() }
             val cloudPantry = getPantryItemsSnapshot(uid, isGuestMode = false)
-            val cloudPantryNames = cloudPantry.map { it.name.trim().lowercase() }.toSet()
+            val cloudPantryNames = cloudPantry.map { it.name.trim().lowercase() }.toHashSet()
             for (p in localPantry) {
                 if (p.name.trim().lowercase() !in cloudPantryNames) {
-                    savePantryItem(uid, p.copy(id = ""), isGuestMode = false).getOrThrow()
-                    migrated++
+                    val docId = sanitizeId("", "pan")
+                    val ref = pantryCol(uid).document(docId)
+                    val payload = toPantryCreateMap(uid, p)
+                    ops.add { batch -> batch.set(ref, payload) }
                 }
             }
 
             val localShopping = shoppingDao.getAllShoppingItemsList().map { it.toDomain() }
             val cloudShopping = getShoppingItemsSnapshot(uid, isGuestMode = false)
-            val cloudShoppingNames = cloudShopping.map { it.name.trim().lowercase() }.toSet()
+            val cloudShoppingNames = cloudShopping.map { it.name.trim().lowercase() }.toHashSet()
             for (s in localShopping) {
                 if (s.name.trim().lowercase() !in cloudShoppingNames) {
-                    saveShoppingItem(uid, s.copy(id = ""), isGuestMode = false, syncToPantry = false).getOrThrow()
-                    migrated++
+                    val docId = sanitizeId("", "shop")
+                    val ref = shoppingCol(uid).document(docId)
+                    val payload = toShoppingCreateMap(uid, s)
+                    ops.add { batch -> batch.set(ref, payload) }
                 }
             }
 
             val localLogs = productionLogDao.getAllLogsList().map { it.toDomain() }
             val cloudLogs = getProductionLogsSnapshot(uid, isGuestMode = false)
-            val cloudLogIds = cloudLogs.map { it.id }.toSet()
+            val cloudLogIds = cloudLogs.map { it.id }.toHashSet()
             for (log in localLogs) {
                 if (log.id !in cloudLogIds) {
-                    recordProductionLog(uid, log, isGuestMode = false).getOrThrow()
-                    migrated++
+                    val docId = sanitizeId(log.id, "log")
+                    val ref = productionLogsCol(uid).document(docId)
+                    val payload = toProductionLogCreateMap(uid, docId, log)
+                    ops.add { batch -> batch.set(ref, payload) }
                 }
             }
 
-            Result.success(migrated)
+            commitBatchedWrites(ops)
+            Result.success(ops.size)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1226,29 +1391,113 @@ class CookingRepository(
         try {
             val uid = if (isGuestMode) GUEST_USER_ID else requireCloudUserId(userId)
 
-            if (replaceExisting) {
-                for (r in getRecipesSnapshot(uid, isGuestMode)) {
-                    if (r.id.isNotBlank()) deleteRecipe(uid, r.id, isGuestMode).getOrThrow()
+            if (isGuestMode) {
+                val preparedRecipes = payload.recipes.map { r ->
+                    val docId = sanitizeId(if (replaceExisting) "" else r.id, "rec")
+                    sanitizeRecipeForStorage(r, docId, GUEST_USER_ID)
                 }
-                for (p in getPantryItemsSnapshot(uid, isGuestMode)) {
-                    if (p.id.isNotBlank()) deletePantryItem(uid, p.id, isGuestMode).getOrThrow()
+                val preparedPantry = payload.pantry.map { p ->
+                    val docId = sanitizeId(if (replaceExisting) "" else p.id, "pan")
+                    sanitizePantryForStorage(p, docId, GUEST_USER_ID)
                 }
-                for (s in getShoppingItemsSnapshot(uid, isGuestMode)) {
-                    if (s.id.isNotBlank()) deleteShoppingItem(uid, s.id, isGuestMode).getOrThrow()
+                val preparedShopping = payload.shopping.map { s ->
+                    val docId = sanitizeId(if (replaceExisting) "" else s.id, "shop")
+                    sanitizeShoppingForStorage(s, docId, GUEST_USER_ID)
                 }
-            }
+                val preparedLogs = payload.productionLogs.map { log ->
+                    val docId = sanitizeId(log.id, "log")
+                    sanitizeLogForStorage(log, docId, GUEST_USER_ID)
+                }
 
-            for (r in payload.recipes) {
-                saveRecipe(uid, if (replaceExisting) r.copy(id = "") else r, isGuestMode).getOrThrow()
-            }
-            for (p in payload.pantry) {
-                savePantryItem(uid, if (replaceExisting) p.copy(id = "") else p, isGuestMode).getOrThrow()
-            }
-            for (s in payload.shopping) {
-                saveShoppingItem(uid, if (replaceExisting) s.copy(id = "") else s, isGuestMode, syncToPantry = false).getOrThrow()
-            }
-            for (log in payload.productionLogs) {
-                recordProductionLog(uid, log, isGuestMode).getOrThrow()
+                localDb.withTransaction {
+                    if (replaceExisting) {
+                        recipeDao.deleteAll()
+                        pantryDao.deleteAll()
+                        shoppingDao.deleteAll()
+                    }
+                    if (preparedRecipes.isNotEmpty()) {
+                        recipeDao.insertAll(preparedRecipes.map { RecipeEntity.fromDomain(it) })
+                    }
+                    if (preparedPantry.isNotEmpty()) {
+                        pantryDao.insertAll(preparedPantry.map { PantryEntity.fromDomain(it) })
+                    }
+                    if (preparedShopping.isNotEmpty()) {
+                        shoppingDao.insertAll(preparedShopping.map { ShoppingEntity.fromDomain(it) })
+                    }
+                    if (preparedLogs.isNotEmpty()) {
+                        productionLogDao.insertAll(preparedLogs.map { ProductionLogEntity.fromDomain(it) })
+                    }
+                }
+            } else {
+                val ops = mutableListOf<(WriteBatch) -> Unit>()
+                if (replaceExisting) {
+                    for (r in getRecipesSnapshot(uid, isGuestMode = false)) {
+                        if (SecurityUtils.isValidDocId(r.id)) {
+                            val ref = recipesCol(uid).document(r.id)
+                            ops.add { batch -> batch.delete(ref) }
+                        }
+                    }
+                    for (p in getPantryItemsSnapshot(uid, isGuestMode = false)) {
+                        if (SecurityUtils.isValidDocId(p.id)) {
+                            val ref = pantryCol(uid).document(p.id)
+                            ops.add { batch -> batch.delete(ref) }
+                        }
+                    }
+                    for (s in getShoppingItemsSnapshot(uid, isGuestMode = false)) {
+                        if (SecurityUtils.isValidDocId(s.id)) {
+                            val ref = shoppingCol(uid).document(s.id)
+                            ops.add { batch -> batch.delete(ref) }
+                        }
+                    }
+                }
+
+                val existingRecipeIds = if (replaceExisting) emptySet() else getRecipesSnapshot(uid, false).map { it.id }.toHashSet()
+                for (r in payload.recipes) {
+                    val docId = sanitizeId(if (replaceExisting) "" else r.id, "rec")
+                    val sanitized = sanitizeRecipeForStorage(r, docId, uid)
+                    val ref = recipesCol(uid).document(docId)
+                    if (docId in existingRecipeIds) {
+                        val map = toRecipeUpdateMap(sanitized)
+                        ops.add { batch -> batch.update(ref, map) }
+                    } else {
+                        val map = toRecipeCreateMap(uid, sanitized)
+                        ops.add { batch -> batch.set(ref, map) }
+                    }
+                }
+
+                val existingPantryIds = if (replaceExisting) emptySet() else getPantryItemsSnapshot(uid, false).map { it.id }.toHashSet()
+                for (p in payload.pantry) {
+                    val docId = sanitizeId(if (replaceExisting) "" else p.id, "pan")
+                    val ref = pantryCol(uid).document(docId)
+                    if (docId in existingPantryIds) {
+                        val map = toPantryUpdateMap(p)
+                        ops.add { batch -> batch.update(ref, map) }
+                    } else {
+                        val map = toPantryCreateMap(uid, p)
+                        ops.add { batch -> batch.set(ref, map) }
+                    }
+                }
+
+                val existingShoppingIds = if (replaceExisting) emptySet() else getShoppingItemsSnapshot(uid, false).map { it.id }.toHashSet()
+                for (s in payload.shopping) {
+                    val docId = sanitizeId(if (replaceExisting) "" else s.id, "shop")
+                    val ref = shoppingCol(uid).document(docId)
+                    if (docId in existingShoppingIds) {
+                        val map = toShoppingUpdateMap(s)
+                        ops.add { batch -> batch.update(ref, map) }
+                    } else {
+                        val map = toShoppingCreateMap(uid, s)
+                        ops.add { batch -> batch.set(ref, map) }
+                    }
+                }
+
+                for (log in payload.productionLogs) {
+                    val docId = sanitizeId(log.id, "log")
+                    val ref = productionLogsCol(uid).document(docId)
+                    val map = toProductionLogCreateMap(uid, docId, log)
+                    ops.add { batch -> batch.set(ref, map) }
+                }
+                commitBatchedWrites(ops)
             }
 
             payload.currencyCode?.takeIf { it.isNotBlank() }?.let { code ->
@@ -1358,7 +1607,7 @@ class CookingRepository(
                 )
             }.await()
 
-            AppSettingsPreferences.setLicenseKey(appContext, cleanCode)
+            AppSettingsPreferences.setLicenseKey(appContext, uid, cleanCode)
             Result.success(claimedRecord)
         } catch (e: CancellationException) {
             throw e
@@ -1371,23 +1620,30 @@ class CookingRepository(
     suspend fun deleteAccountAndCloudData(userId: String, isGuestMode: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             if (isGuestMode) {
-                recipeDao.deleteAll()
-                pantryDao.deleteAll()
-                shoppingDao.deleteAll()
-                productionLogDao.deleteAll()
+                localDb.withTransaction {
+                    recipeDao.deleteAll()
+                    pantryDao.deleteAll()
+                    shoppingDao.deleteAll()
+                    productionLogDao.deleteAll()
+                }
                 bootstrappedKey = null
+                AppSettingsPreferences.clearDriveSyncInfo(appContext)
+                AppSettingsPreferences.clearActiveLicenseScope(appContext)
                 AppShortcutsUpdater.clearShortcuts(appContext)
                 return@withContext Result.success(Unit)
             }
 
             val uid = requireCloudUserId(userId)
             val cols = listOf(recipesCol(uid), pantryCol(uid), shoppingCol(uid), productionLogsCol(uid))
+            val ops = mutableListOf<(WriteBatch) -> Unit>()
             for (col in cols) {
                 val docs = col.get(Source.DEFAULT).await()
                 for (d in docs.documents) {
-                    d.reference.delete().await()
+                    val ref = d.reference
+                    ops.add { batch -> batch.delete(ref) }
                 }
             }
+            commitBatchedWrites(ops)
             try {
                 userProfileDoc(uid).delete().await()
             } catch (_: Exception) {
@@ -1399,6 +1655,8 @@ class CookingRepository(
                 auth.signOut()
             }
             bootstrappedKey = null
+            AppSettingsPreferences.clearDriveSyncInfo(appContext)
+            AppSettingsPreferences.clearLicenseKey(appContext, uid)
             AppShortcutsUpdater.clearShortcuts(appContext)
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -1412,6 +1670,96 @@ class CookingRepository(
     }
 
     // --- PAYLOAD HELPERS (Strict 1:1 parity with firestore.rules) ---
+
+    private fun sanitizeRecipeForStorage(recipe: Recipe, docId: String, uid: String): Recipe {
+        val safeTitle = recipe.title.trim().ifBlank { untitledRecipeName() }.take(200)
+        val safeIngredients = recipe.ingredients.take(150).map { ing ->
+            ing.copy(
+                name = ing.name.trim().take(100),
+                amount = SecurityUtils.clampNonNegative(ing.amount),
+                unit = ing.unit.trim().ifBlank { "g" }.take(30),
+                category = ing.category.trim().ifBlank { "Despensa" }.take(50),
+                manualUnitCost = SecurityUtils.clampNonNegative(ing.manualUnitCost)
+            )
+        }
+        return recipe.copy(
+            id = docId,
+            userId = uid,
+            title = safeTitle,
+            category = recipe.category.trim().take(50),
+            servings = recipe.servings.coerceIn(1, 1000),
+            prepTimeMinutes = recipe.prepTimeMinutes.coerceIn(0, 1440),
+            cookTimeMinutes = recipe.cookTimeMinutes.coerceIn(0, 1440),
+            difficulty = recipe.difficulty.trim().take(30),
+            ingredients = safeIngredients,
+            instructions = recipe.instructions.take(150),
+            notes = recipe.notes.take(5000),
+            imageUrl = SecurityUtils.sanitizeImageUri(recipe.imageUrl)
+        )
+    }
+
+    private fun sanitizePantryForStorage(item: PantryItem, docId: String, uid: String): PantryItem {
+        val safeName = item.name.trim().ifBlank { defaultProductName() }.take(100)
+        val safeUnit = item.unit.trim().ifBlank { "unidades" }.take(30)
+        return item.copy(
+            id = docId,
+            userId = uid,
+            name = safeName,
+            category = item.category.trim().ifBlank { "Despensa" }.take(50),
+            quantity = clampQuantity(item.quantity),
+            unit = safeUnit,
+            minQuantity = clampQuantity(item.minQuantity),
+            cost = SecurityUtils.clampNonNegative(item.cost),
+            costBaseQuantity = SecurityUtils.clampNonNegative(item.costBaseQuantity),
+            expirationDate = item.expirationDate.take(50)
+        )
+    }
+
+    private fun sanitizeShoppingForStorage(item: ShoppingItem, docId: String, uid: String): ShoppingItem {
+        val safeName = item.name.trim().ifBlank { defaultProductName() }.take(100)
+        val safeUnit = item.unit.trim().ifBlank { "unidades" }.take(30)
+        return item.copy(
+            id = docId,
+            userId = uid,
+            name = safeName,
+            category = item.category.trim().ifBlank { "Despensa" }.take(50),
+            quantity = clampQuantity(item.quantity),
+            unit = safeUnit,
+            recipeSource = item.recipeSource.take(200)
+        )
+    }
+
+    private fun sanitizeLogForStorage(log: ProductionLog, docId: String, uid: String): ProductionLog {
+        return log.copy(
+            id = docId,
+            userId = uid,
+            recipeId = log.recipeId.trim().take(128).ifBlank { docId },
+            recipeTitle = log.recipeTitle.trim().ifBlank { defaultRecipeName() }.take(200),
+            targetServings = log.targetServings.coerceIn(1, 100_000),
+            scaleFactor = SecurityUtils.clampPositive(log.scaleFactor, min = 0.01, max = 10_000.0, fallback = 1.0),
+            totalCost = SecurityUtils.clampNonNegative(log.totalCost, SecurityUtils.MAX_PRODUCTION_CURRENCY_VALUE),
+            currencyCode = log.currencyCode.trim().ifBlank { "USD" }.take(16),
+            marginPercent = SecurityUtils.clampMarginPercent(log.marginPercent),
+            suggestedPrice = SecurityUtils.clampNonNegative(log.suggestedPrice, SecurityUtils.MAX_PRODUCTION_CURRENCY_VALUE),
+            deductedIngredientsCount = log.deductedIngredientsCount.coerceIn(0, 500)
+        )
+    }
+
+    private fun toProductionLogCreateMap(uid: String, docId: String, log: ProductionLog): Map<String, Any> {
+        val safe = sanitizeLogForStorage(log, docId, uid)
+        return mapOf(
+            "userId" to uid,
+            "recipeId" to safe.recipeId,
+            "recipeTitle" to safe.recipeTitle,
+            "servingsProduced" to safe.targetServings,
+            "scaleFactor" to safe.scaleFactor,
+            "totalCost" to safe.totalCost,
+            "suggestedSellingPrice" to safe.suggestedPrice,
+            "currencyCode" to safe.currencyCode,
+            "deductedIngredientsCount" to safe.deductedIngredientsCount,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+    }
 
     private fun sanitizeId(rawId: String, prefix: String): String {
         val cleaned = rawId.trim().replace("[^a-zA-Z0-9_\\-]".toRegex(), "_")

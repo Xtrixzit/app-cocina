@@ -95,6 +95,21 @@ fun PantryScreen(
     var showShareDialog by remember { mutableStateOf(false) }
 
     val categories = listOf("Todas", "Despensa", "Verduras", "Frutas", "Carnes", "Lácteos", "Granos", "Especias", "Bebidas", "Congelados")
+    val allItems = (pantryUiState as? UiState.Success)?.data.orEmpty()
+    val lowStockItems = remember(allItems) {
+        allItems.filter { it.isLowStock || it.isOutOfStock }
+    }
+    val outOfStockItems = remember(lowStockItems) {
+        lowStockItems.filter { it.isOutOfStock }
+    }
+    val filtered = remember(allItems, onlyLowStock, selectedCategory, searchQuery) {
+        allItems.filter { item ->
+            val matchesLow = !onlyLowStock || item.isLowStock || item.isOutOfStock
+            val matchesCat = selectedCategory == "Todas" || item.category.equals(selectedCategory, ignoreCase = true)
+            val matchesSearch = searchQuery.isBlank() || item.name.contains(searchQuery, ignoreCase = true)
+            matchesLow && matchesCat && matchesSearch
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -286,17 +301,6 @@ fun PantryScreen(
                     }
                 }
                 is UiState.Success -> {
-                    val allItems = state.data
-                    val lowStockItems = allItems.filter { it.isLowStock || it.isOutOfStock }
-                    val outOfStockItems = allItems.filter { it.isOutOfStock }
-
-                    val filtered = allItems.filter { item ->
-                        val matchesLow = !onlyLowStock || item.isLowStock || item.isOutOfStock
-                        val matchesCat = selectedCategory == "Todas" || item.category.equals(selectedCategory, ignoreCase = true)
-                        val matchesSearch = searchQuery.isBlank() || item.name.contains(searchQuery, ignoreCase = true)
-                        matchesLow && matchesCat && matchesSearch
-                    }
-
                     if (allItems.isNotEmpty()) {
                         item(key = "pantry_summary_card") {
                             Card(
@@ -313,7 +317,9 @@ fun PantryScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     val restockSource = stringResource(R.string.pantry_restock_source)
-                                    val totalInventoryValue = allItems.sumOf { it.quantity * it.unitCost }
+                                    val totalInventoryValue = remember(allItems) {
+                                        allItems.sumOf { it.quantity * it.unitCost }
+                                    }
                                     FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),

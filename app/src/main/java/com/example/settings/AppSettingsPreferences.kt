@@ -67,6 +67,8 @@ object AppSettingsPreferences {
     private const val KEY_MARGIN = "profit_margin_percent"
     private const val KEY_LANGUAGE = "app_language"
     private const val KEY_LICENSE_KEY = "license_key"
+    private const val KEY_LICENSE_KEY_PREFIX = "license_key_uid_"
+    private const val KEY_ACTIVE_USER_SCOPE = "active_user_scope"
     private const val KEY_TIMER_END = "timer_end_millis"
     private const val KEY_TIMER_DURATION = "timer_duration_sec"
     private const val KEY_TIMER_PAUSED_REM = "timer_paused_rem_sec"
@@ -103,18 +105,34 @@ object AppSettingsPreferences {
     @Volatile
     private var initialized = false
 
+    @Volatile
+    private var activeUserScope: String = ""
+
     private fun prefs(context: Context): SharedPreferences =
         (context.applicationContext ?: context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun resolveScopedLicenseKey(p: SharedPreferences, scope: String): String {
+        val cleanScope = scope.trim()
+        if (cleanScope.isNotBlank() && cleanScope != "local_guest") {
+            return p.getString("$KEY_LICENSE_KEY_PREFIX$cleanScope", "") ?: ""
+        }
+        return if (cleanScope.isBlank()) {
+            p.getString(KEY_LICENSE_KEY, "") ?: ""
+        } else {
+            ""
+        }
+    }
 
     private fun ensureLoaded(context: Context) {
         if (!initialized) {
             synchronized(this) {
                 if (!initialized) {
                     val p = prefs(context)
+                    activeUserScope = p.getString(KEY_ACTIVE_USER_SCOPE, "") ?: ""
                     _currencyFlow.value = CurrencyOption.fromCode(p.getString(KEY_CURRENCY, CurrencyOption.USD.code))
                     _marginFlow.value = p.getInt(KEY_MARGIN, 0).coerceIn(0, 500)
                     _languageFlow.value = AppLanguage.fromCode(p.getString(KEY_LANGUAGE, ""))
-                    _licenseKeyFlow.value = p.getString(KEY_LICENSE_KEY, "") ?: ""
+                    _licenseKeyFlow.value = resolveScopedLicenseKey(p, activeUserScope)
                     _timerFlow.value = readTimerState(p)
                     _driveSyncFlow.value = readDriveSyncInfo(p)
                     _guidedTutorialCompletedFlow.value = p.getBoolean(KEY_GUIDED_TUTORIAL_DONE, false)
@@ -231,6 +249,32 @@ object AppSettingsPreferences {
         _languageFlow.value = lang
     }
 
+    fun syncLicenseScope(context: Context, userId: String, isGuestMode: Boolean = false) {
+        ensureLoaded(context)
+        val targetScope = if (isGuestMode || userId.isBlank() || userId == "local_guest") {
+            "local_guest"
+        } else {
+            userId.trim()
+        }
+        val p = prefs(context)
+        p.edit()
+            .putString(KEY_ACTIVE_USER_SCOPE, targetScope)
+            .remove(KEY_LICENSE_KEY)
+            .commit()
+        activeUserScope = targetScope
+        _licenseKeyFlow.value = resolveScopedLicenseKey(p, targetScope)
+    }
+
+    fun clearActiveLicenseScope(context: Context) {
+        ensureLoaded(context)
+        prefs(context).edit()
+            .remove(KEY_ACTIVE_USER_SCOPE)
+            .remove(KEY_LICENSE_KEY)
+            .commit()
+        activeUserScope = ""
+        _licenseKeyFlow.value = ""
+    }
+
     fun observeLicenseKey(context: Context): StateFlow<String> {
         ensureLoaded(context)
         return _licenseKeyFlow.asStateFlow()
@@ -241,11 +285,53 @@ object AppSettingsPreferences {
         return _licenseKeyFlow.value
     }
 
+    fun getLicenseKey(context: Context, userId: String): String {
+        ensureLoaded(context)
+        val cleanUid = userId.trim()
+        if (cleanUid.isBlank() || cleanUid == "local_guest") return ""
+        return prefs(context).getString("$KEY_LICENSE_KEY_PREFIX$cleanUid", "") ?: ""
+    }
+
     fun setLicenseKey(context: Context, licenseKey: String) {
         ensureLoaded(context)
         val clean = licenseKey.trim()
-        prefs(context).edit().putString(KEY_LICENSE_KEY, clean).apply()
+        val scope = activeUserScope.trim()
+        val storageKey = if (scope.isNotBlank() && scope != "local_guest") {
+            "$KEY_LICENSE_KEY_PREFIX$scope"
+        } else {
+            KEY_LICENSE_KEY
+        }
+        prefs(context).edit().putString(storageKey, clean).commit()
         _licenseKeyFlow.value = clean
+    }
+
+    fun setLicenseKey(context: Context, userId: String, licenseKey: String) {
+        ensureLoaded(context)
+        val cleanUid = userId.trim()
+        if (cleanUid.isBlank() || cleanUid == "local_guest") return
+        val clean = licenseKey.trim()
+        prefs(context).edit()
+            .putString("$KEY_LICENSE_KEY_PREFIX$cleanUid", clean)
+            .putString(KEY_ACTIVE_USER_SCOPE, cleanUid)
+            .remove(KEY_LICENSE_KEY)
+            .commit()
+        activeUserScope = cleanUid
+        _licenseKeyFlow.value = clean
+    }
+
+    fun clearLicenseKey(context: Context, userId: String) {
+        ensureLoaded(context)
+        val cleanUid = userId.trim()
+        val editor = prefs(context).edit().remove(KEY_LICENSE_KEY)
+        if (cleanUid.isNotBlank() && cleanUid != "local_guest") {
+            editor.remove("$KEY_LICENSE_KEY_PREFIX$cleanUid")
+        }
+        if (activeUserScope == cleanUid) {
+            editor.remove(KEY_ACTIVE_USER_SCOPE)
+            activeUserScope = ""
+            _licenseKeyFlow.value = ""
+        }
+        editor.commit()
     }
 
     fun observeTimerState(context: Context): StateFlow<PersistedTimerState> {

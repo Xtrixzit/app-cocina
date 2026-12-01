@@ -254,6 +254,7 @@ class MainViewModel(
     }
 
     init {
+        AppSettingsPreferences.syncLicenseScope(repository.context, currentUserId, isGuestMode)
         viewModelScope.launch {
             val result = repository.ensureSessionBootstrapped(currentUserId, isGuestMode)
             result.onFailure { err ->
@@ -285,7 +286,7 @@ class MainViewModel(
                 val cfg = repository.fetchDistributionConfig()
                 _distributionConfig.value = cfg
                 if (cfg?.requireLicense == true) {
-                    val savedKey = AppSettingsPreferences.getLicenseKey(repository.context)
+                    val savedKey = AppSettingsPreferences.getLicenseKey(repository.context, currentUserId)
                     if (savedKey.isBlank()) {
                         _licenseValidated.value = false
                     } else {
@@ -443,6 +444,7 @@ class MainViewModel(
         autoDriveSyncJob?.cancel()
         withContext(NonCancellable) {
             AppSettingsPreferences.clearDriveSyncInfo(repository.context)
+            AppSettingsPreferences.clearActiveLicenseScope(repository.context)
             repository.clearSessionOnSignOut()
         }
     }
@@ -658,23 +660,33 @@ class MainViewModel(
             try {
                 val safeScaleFactor = SecurityUtils.clampPositive(scaleFactor, min = 0.0001, max = 10_000.0, fallback = 1.0)
                 val safeTargetServings = targetServings.coerceIn(1, 10_000)
+                val pantryIndex = SampleContentLocalizer.indexPantry(currentPantry)
+                val remainingQtyByPantryId = mutableMapOf<String, Double>()
+                val deductedPantryIds = linkedSetOf<String>()
                 var deductedCount = 0
                 var batchTotalCost = 0.0
 
                 for (ing in recipe.ingredients) {
                     val needed = SecurityUtils.clampNonNegative(ing.amount * safeScaleFactor)
-                    val match = currentPantry.find { SampleContentLocalizer.sameItemName(it.name, ing.name) }
+                    val match = pantryIndex.findMatch(ing.name)
 
                     val pantryUnitCost = UnitConverter.unitCostInTargetUnit(match, ing.unit)
                     val unitCost = if (pantryUnitCost > 0.0) pantryUnitCost else SecurityUtils.clampNonNegative(ing.manualUnitCost)
                     batchTotalCost += needed * unitCost
 
                     if (match != null) {
+                        val currentQty = remainingQtyByPantryId[match.id] ?: match.quantity
                         val toDeductInPantryUnit = UnitConverter.deductAmountInPantryUnit(needed, ing.unit, match.unit) ?: needed
-                        val newQty = (match.quantity - toDeductInPantryUnit).coerceAtLeast(0.0)
-                        repository.updatePantryStock(currentUserId, match.id, newQty, isGuestMode).getOrThrow()
+                        val newQty = (currentQty - toDeductInPantryUnit).coerceAtLeast(0.0)
+                        remainingQtyByPantryId[match.id] = newQty
+                        deductedPantryIds.add(match.id)
                         deductedCount++
                     }
+                }
+
+                for (pantryId in deductedPantryIds) {
+                    val newQty = remainingQtyByPantryId[pantryId] ?: continue
+                    repository.updatePantryStock(currentUserId, pantryId, newQty, isGuestMode).getOrThrow()
                 }
 
                 val safeBatchTotalCost = SecurityUtils.clampNonNegative(batchTotalCost, SecurityUtils.MAX_PRODUCTION_CURRENCY_VALUE)
@@ -720,13 +732,23 @@ class MainViewModel(
         viewModelScope.launch {
             try {
                 val safeScale = SecurityUtils.clampPositive(scaleFactor, min = 0.0001, max = 10_000.0, fallback = 1.0)
+                val pantryIndex = SampleContentLocalizer.indexPantry(currentPantry)
+                val remainingNativeQtyById = mutableMapOf<String, Double>()
                 var addedCount = 0
                 for (ingredient in recipe.ingredients) {
                     val neededAmount = Math.round(SecurityUtils.clampNonNegative(ingredient.amount) * safeScale * 1000.0) / 1000.0
-                    val matching = currentPantry.find {
-                        SampleContentLocalizer.sameItemName(it.name, ingredient.name)
+                    val matching = pantryIndex.findMatch(ingredient.name)
+                    val remainingSnapshot = if (matching != null) {
+                        val rem = remainingNativeQtyById[matching.id] ?: matching.quantity
+                        matching.copy(quantity = rem)
+                    } else null
+                    val available = UnitConverter.availableInTargetUnit(remainingSnapshot, ingredient.unit)
+
+                    if (matching != null) {
+                        val remNow = remainingNativeQtyById[matching.id] ?: matching.quantity
+                        val deductNative = UnitConverter.deductAmountInPantryUnit(neededAmount, ingredient.unit, matching.unit) ?: neededAmount
+                        remainingNativeQtyById[matching.id] = (remNow - deductNative).coerceAtLeast(0.0)
                     }
-                    val available = UnitConverter.availableInTargetUnit(matching, ingredient.unit)
 
                     if (available + 0.0001 < neededAmount) {
                         val shortage = Math.round((neededAmount - available) * 1000.0) / 1000.0
@@ -760,14 +782,13 @@ class MainViewModel(
         recipes: List<Recipe>,
         pantry: List<PantryItem>
     ): List<RecipeFeasibility> {
+        val pantryIndex = SampleContentLocalizer.indexPantry(pantry)
         return recipes.map { recipe ->
             var available = 0
             val missing = mutableListOf<Pair<String, Double>>()
 
             for (ing in recipe.ingredients) {
-                val inPantry = pantry.find {
-                    SampleContentLocalizer.sameItemName(it.name, ing.name)
-                }
+                val inPantry = pantryIndex.findMatch(ing.name)
                 val hasQty = UnitConverter.availableInTargetUnit(inPantry, ing.unit)
                 if (hasQty + 0.0001 >= ing.amount) {
                     available++

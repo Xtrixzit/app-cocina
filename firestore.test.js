@@ -265,3 +265,90 @@ test("Commercial distribution: app_config read-only get & licenses single-claim 
     })
   );
 });
+
+test("Multi-user pantry, shopping, and profile isolation across 3 distinct accounts", async () => {
+  const CHARLIE_UID = "charlie_789";
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const created = new Date(Date.now() - 5000);
+
+  // Seed Alice & Bob profiles, pantry, and shopping items as owners
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      email: "alice@example.com",
+      displayName: "Alice",
+      photoUrl: "",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("pantry").doc("pan_alice_1").set({
+      userId: ALICE_UID,
+      name: "Harina de fuerza",
+      category: "Granos",
+      quantity: 2000,
+      unit: "g",
+      minQuantity: 500,
+      cost: 3.5,
+      costBaseQuantity: 1000,
+      expirationDate: "",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("shopping_items").doc("shop_alice_1").set({
+      userId: ALICE_UID,
+      name: "Levadura fresca",
+      category: "Despensa",
+      quantity: 50,
+      unit: "g",
+      isPurchased: false,
+      recipeSource: "Pan Casero",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("users").doc(BOB_UID).collection("pantry").doc("pan_bob_1").set({
+      userId: BOB_UID,
+      name: "Chocolate negro",
+      category: "Despensa",
+      quantity: 500,
+      unit: "g",
+      minQuantity: 100,
+      cost: 6.0,
+      costBaseQuantity: 500,
+      expirationDate: "",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Cross-user read/write/delete MUST fail across all combinations
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("pantry").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("shopping_items").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("pantry").doc("pan_alice_1").delete());
+  await assertFails(
+    charlieDb.collection("users").doc(BOB_UID).collection("pantry").doc("pan_bob_1").update({
+      quantity: 0,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  // Spoofing userId inside own collection is also rejected
+  await assertFails(
+    charlieDb.collection("users").doc(CHARLIE_UID).collection("pantry").doc("pan_spoof").set({
+      userId: ALICE_UID,
+      name: "Azúcar",
+      category: "Despensa",
+      quantity: 100,
+      unit: "g",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+});

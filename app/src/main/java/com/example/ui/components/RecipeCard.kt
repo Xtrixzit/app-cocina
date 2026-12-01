@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -183,8 +184,11 @@ fun RecipeCard(
                         val effectivePhotoUri = recipe.imageUrl.ifBlank {
                             ImageUtils.defaultUriForCategory(recipe.category)
                         }
+                        val imageModel = remember(effectivePhotoUri) {
+                            ImageUtils.toImageModel(effectivePhotoUri)
+                        }
                         AsyncImage(
-                            model = ImageUtils.toImageModel(effectivePhotoUri),
+                            model = imageModel,
                             contentDescription = recipe.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier

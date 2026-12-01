@@ -108,6 +108,17 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
+private data class ProductionRow(
+    val ingredient: RecipeIngredient,
+    val baseAmount: Double,
+    val requiredAmount: Double,
+    val pantryItem: PantryItem?,
+    val pantryStock: Double,
+    val shortage: Double,
+    val unitCost: Double,
+    val lineCost: Double
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductionScreen(
@@ -149,6 +160,10 @@ fun ProductionScreen(
         RecipeCategories.mergeFilterCategories(customSavedCategories, recipes)
     }
 
+    val pantryIndex = remember(pantryItems) {
+        SampleContentLocalizer.indexPantry(pantryItems)
+    }
+
     BackHandler(enabled = selectedRecipe != null) {
         selectedRecipe = null
     }
@@ -165,10 +180,12 @@ fun ProductionScreen(
                 .imePadding()
         ) {
             if (selectedRecipe == null) {
-                val filteredRecipes = recipes.filter { r ->
-                    val matchesCat = selectedCategory == "Todas" || r.category.equals(selectedCategory, ignoreCase = true)
-                    val matchesQuery = searchQuery.isBlank() || r.title.contains(searchQuery, ignoreCase = true)
-                    matchesCat && matchesQuery
+                val filteredRecipes = remember(recipes, selectedCategory, searchQuery) {
+                    recipes.filter { r ->
+                        val matchesCat = selectedCategory == "Todas" || r.category.equals(selectedCategory, ignoreCase = true)
+                        val matchesQuery = searchQuery.isBlank() || r.title.contains(searchQuery, ignoreCase = true)
+                        matchesCat && matchesQuery
+                    }
                 }
 
                 val recentLogs = when (val s = logsUiState) {
@@ -315,8 +332,11 @@ fun ProductionScreen(
                                         val listPhotoUri = recipe.imageUrl.ifBlank {
                                             ImageUtils.defaultUriForCategory(recipe.category)
                                         }
+                                        val listImageModel = remember(listPhotoUri) {
+                                            ImageUtils.toImageModel(listPhotoUri)
+                                        }
                                         AsyncImage(
-                                            model = ImageUtils.toImageModel(listPhotoUri),
+                                            model = listImageModel,
                                             contentDescription = recipe.title,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
@@ -487,59 +507,50 @@ fun ProductionScreen(
                 val calculatedTotalUnits = Math.round(recipe.servings * scaleFactor * 100.0) / 100.0
                 val roundedTotalUnits = calculatedTotalUnits.roundToInt().coerceAtLeast(1)
 
-                data class ProductionRow(
-                    val ingredient: RecipeIngredient,
-                    val baseAmount: Double,
-                    val requiredAmount: Double,
-                    val pantryItem: PantryItem?,
-                    val pantryStock: Double,
-                    val shortage: Double,
-                    val unitCost: Double,
-                    val lineCost: Double
-                )
+                val (productionRows, totalProductionCost, missingIngredientsCount) = remember(recipe, scaleFactor, pantryIndex) {
+                    var totalCostAcc = 0.0
+                    var missingAcc = 0
+                    val rows = recipe.ingredients.map { ing ->
+                        val required = Math.round(ing.amount * scaleFactor * 1000.0) / 1000.0
+                        val pantryItem = pantryIndex.findMatch(ing.name)
+                        val stockConverted = UnitConverter.availableInTargetUnit(pantryItem, ing.unit)
+                        val shortage = (required - stockConverted).coerceAtLeast(0.0)
 
-                var totalProductionCost = 0.0
-                var missingIngredientsCount = 0
+                        if (shortage > 0.001) {
+                            missingAcc++
+                        }
 
-                val productionRows = recipe.ingredients.map { ing ->
-                    val required = Math.round(ing.amount * scaleFactor * 1000.0) / 1000.0
-                    val pantryItem = pantryItems.find { SampleContentLocalizer.sameItemName(it.name, ing.name) }
-                    val stockConverted = UnitConverter.availableInTargetUnit(pantryItem, ing.unit)
-                    val shortage = (required - stockConverted).coerceAtLeast(0.0)
+                        val pantryUnitCost = UnitConverter.unitCostInTargetUnit(pantryItem, ing.unit)
+                        val effectiveUnitCost = when {
+                            pantryUnitCost > 0.0 -> pantryUnitCost
+                            ing.manualUnitCost > 0.0 -> ing.manualUnitCost
+                            else -> 0.0
+                        }
 
-                    if (shortage > 0.001) {
-                        missingIngredientsCount++
+                        val lineCost = required * effectiveUnitCost
+                        totalCostAcc += lineCost
+
+                        ProductionRow(
+                            ingredient = ing,
+                            baseAmount = ing.amount,
+                            requiredAmount = required,
+                            pantryItem = pantryItem,
+                            pantryStock = stockConverted,
+                            shortage = shortage,
+                            unitCost = effectiveUnitCost,
+                            lineCost = lineCost
+                        )
                     }
-
-                    val pantryUnitCost = UnitConverter.unitCostInTargetUnit(pantryItem, ing.unit)
-                    val effectiveUnitCost = when {
-                        pantryUnitCost > 0.0 -> pantryUnitCost
-                        ing.manualUnitCost > 0.0 -> ing.manualUnitCost
-                        else -> 0.0
-                    }
-
-                    val lineCost = required * effectiveUnitCost
-                    totalProductionCost += lineCost
-
-                    ProductionRow(
-                        ingredient = ing,
-                        baseAmount = ing.amount,
-                        requiredAmount = required,
-                        pantryItem = pantryItem,
-                        pantryStock = stockConverted,
-                        shortage = shortage,
-                        unitCost = effectiveUnitCost,
-                        lineCost = lineCost
-                    )
+                    Triple(rows, totalCostAcc, missingAcc)
                 }
 
                 val costPerUnit = if (calculatedTotalUnits > 0) totalProductionCost / calculatedTotalUnits else 0.0
                 val suggestedSalePrice = AppSettingsPreferences.suggestedSellingPrice(totalProductionCost, marginPercent)
                 val suggestedSalePerPortion = if (calculatedTotalUnits > 0) suggestedSalePrice / calculatedTotalUnits else 0.0
                 val estimatedProfit = AppSettingsPreferences.estimatedProfit(totalProductionCost, marginPercent)
-                val (totalGrams, totalMl) = UnitConverter.sumMassAndVolume(
-                    productionRows.map { it.requiredAmount to it.ingredient.unit }
-                )
+                val (totalGrams, totalMl) = remember(productionRows) {
+                    UnitConverter.sumMassAndVolume(productionRows.map { it.requiredAmount to it.ingredient.unit })
+                }
                 val totalKg = totalGrams / 1000.0
                 val totalLiters = totalMl / 1000.0
                 val allInStock = missingIngredientsCount == 0
@@ -589,8 +600,11 @@ fun ProductionScreen(
                                     val headerPhotoUri = recipe.imageUrl.ifBlank {
                                         ImageUtils.defaultUriForCategory(recipe.category)
                                     }
+                                    val headerImageModel = remember(headerPhotoUri) {
+                                        ImageUtils.toImageModel(headerPhotoUri)
+                                    }
                                     AsyncImage(
-                                        model = ImageUtils.toImageModel(headerPhotoUri),
+                                        model = headerImageModel,
                                         contentDescription = recipe.title,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier

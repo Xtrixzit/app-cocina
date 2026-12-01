@@ -125,6 +125,35 @@ fun RecipesScreen(
     val categories = remember(customSavedCategories, successRecipes) {
         RecipeCategories.mergeFilterCategories(customSavedCategories, successRecipes)
     }
+    val pantryIndex = remember(pantryItems) {
+        SampleContentLocalizer.indexPantry(pantryItems)
+    }
+    val filteredRecipes = remember(successRecipes, selectedCategory, searchQuery) {
+        successRecipes.filter { recipe ->
+            val matchesCat = selectedCategory == "Todas" || recipe.category.equals(selectedCategory, ignoreCase = true)
+            val matchesSearch = searchQuery.isBlank() ||
+                recipe.title.contains(searchQuery, ignoreCase = true) ||
+                recipe.ingredients.any { it.name.contains(searchQuery, ignoreCase = true) }
+            matchesCat && matchesSearch
+        }
+    }
+    val cardMetricsById = remember(filteredRecipes, pantryIndex) {
+        filteredRecipes.associate { recipe ->
+            var available = 0
+            var totalRecipeCost = 0.0
+            recipe.ingredients.forEach { ing ->
+                val inPantry = pantryIndex.findMatch(ing.name)
+                val inPantryQty = UnitConverter.availableInTargetUnit(inPantry, ing.unit)
+                if (inPantryQty + 0.0001 >= ing.amount && ing.amount > 0) available++
+
+                val pantryUnitCost = UnitConverter.unitCostInTargetUnit(inPantry, ing.unit)
+                val unitCost = if (pantryUnitCost > 0.0) pantryUnitCost else ing.manualUnitCost
+                totalRecipeCost += (ing.amount * unitCost)
+            }
+            val pct = if (recipe.ingredients.isEmpty()) 100 else ((available.toDouble() / recipe.ingredients.size) * 100).toInt()
+            recipe.id to Pair(pct, if (totalRecipeCost > 0.0) totalRecipeCost else null)
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -325,13 +354,7 @@ fun RecipesScreen(
                             }
                         }
                         is UiState.Success -> {
-                            val filtered = state.data.filter { recipe ->
-                                val matchesCat = selectedCategory == "Todas" || recipe.category.equals(selectedCategory, ignoreCase = true)
-                                val matchesSearch = searchQuery.isBlank() ||
-                                    recipe.title.contains(searchQuery, ignoreCase = true) ||
-                                    recipe.ingredients.any { it.name.contains(searchQuery, ignoreCase = true) }
-                                matchesCat && matchesSearch
-                            }
+                            val filtered = filteredRecipes
 
                             if (filtered.isEmpty()) {
                                 item(key = "recipes_empty_filtered") {
@@ -386,26 +409,13 @@ fun RecipesScreen(
                                 }
                             } else {
                                 items(filtered, key = { it.id }) { recipe ->
-                                    var available = 0
-                                    var totalRecipeCost = 0.0
-                                    recipe.ingredients.forEach { ing ->
-                                        val inPantry = pantryItems.find {
-                                            SampleContentLocalizer.sameItemName(it.name, ing.name)
-                                        }
-                                        val inPantryQty = UnitConverter.availableInTargetUnit(inPantry, ing.unit)
-                                        if (inPantryQty + 0.0001 >= ing.amount && ing.amount > 0) available++
-
-                                        val pantryUnitCost = UnitConverter.unitCostInTargetUnit(inPantry, ing.unit)
-                                        val unitCost = if (pantryUnitCost > 0.0) pantryUnitCost else ing.manualUnitCost
-                                        totalRecipeCost += (ing.amount * unitCost)
-                                    }
-                                    val pct = if (recipe.ingredients.isEmpty()) 100 else ((available.toDouble() / recipe.ingredients.size) * 100).toInt()
+                                    val (pct, estCost) = cardMetricsById[recipe.id] ?: (100 to null)
 
                                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                         RecipeCard(
                                             recipe = recipe,
                                             feasibilityMatchPct = pct,
-                                            estimatedCost = if (totalRecipeCost > 0.0) totalRecipeCost else null,
+                                            estimatedCost = estCost,
                                             currency = currency,
                                             onClick = { onSelectRecipe(recipe) }
                                         )

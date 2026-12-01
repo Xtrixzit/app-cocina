@@ -252,6 +252,9 @@ fun RecipeFormDialog(
             selectedCategory = category
         )
     }
+    val pantryIndex = remember(pantryItems) {
+        SampleContentLocalizer.indexPantry(pantryItems)
+    }
     val difficulties = listOf("Fácil", "Media", "Difícil")
     val units = UnitConverter.allRecipeUnits
 
@@ -1100,10 +1103,10 @@ fun RecipeFormDialog(
                         }
                         var batchUnitExpanded by remember { mutableStateOf(false) }
 
-                        val matchedPantry = remember(pantryItems, ingredient.name) {
+                        val matchedPantry = remember(pantryIndex, ingredient.name) {
                             val clean = ingredient.name.trim()
                             if (clean.isEmpty()) null
-                            else pantryItems.find { SampleContentLocalizer.sameItemName(it.name, clean) }
+                            else pantryIndex.findMatch(clean)
                         }
                         val pantryRate = remember(matchedPantry, ingredient.unit) {
                             UnitConverter.unitCostInTargetUnit(matchedPantry, ingredient.unit)
@@ -1386,7 +1389,7 @@ fun RecipeFormDialog(
                 }
 
                 val recipeTotalEstimatedCost = ingredients.sumOf { ing ->
-                    val matched = pantryItems.find { SampleContentLocalizer.sameItemName(it.name, ing.name) }
+                    val matched = pantryIndex.findMatch(ing.name)
                     val pantryRate = UnitConverter.unitCostInTargetUnit(matched, ing.unit)
                     val rate = if (pantryRate > 0.0) pantryRate else ing.manualUnitCost
                     ing.amount * rate

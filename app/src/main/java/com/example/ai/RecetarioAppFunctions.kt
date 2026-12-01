@@ -465,13 +465,12 @@ class RecetarioAppFunctions {
         val target = if (porcionesDeseadas > 0) porcionesDeseadas else recipe.servings.coerceAtLeast(1)
         val scale = target.toDouble() / recipe.servings.coerceAtLeast(1)
 
+        val pantryIndex = SampleContentLocalizer.indexPantry(pantry)
         var totalCost = 0.0
         val missingList = mutableListOf<String>()
         for (ing in recipe.ingredients) {
             val needed = ing.amount * scale
-            val pantryMatch = pantry.firstOrNull {
-                SampleContentLocalizer.sameItemName(it.name, ing.name)
-            }
+            val pantryMatch = pantryIndex.findMatch(ing.name)
             val stockInRecipeUnit = UnitConverter.availableInTargetUnit(pantryMatch, ing.unit)
             if (stockInRecipeUnit + 0.001 < needed) {
                 val shortage = (needed - stockInRecipeUnit).coerceAtLeast(0.0)
@@ -585,11 +584,12 @@ class RecetarioAppFunctions {
             }
         }
 
+        val pantryIndex = SampleContentLocalizer.indexPantry(pantry)
         val evaluated = scopedRecipes.map { recipe ->
             var available = 0
             val missing = mutableListOf<String>()
             for (ing in recipe.ingredients) {
-                val match = pantry.firstOrNull { SampleContentLocalizer.sameItemName(it.name, ing.name) }
+                val match = pantryIndex.findMatch(ing.name)
                 val hasQty = UnitConverter.availableInTargetUnit(match, ing.unit)
                 if (hasQty + 0.0001 >= ing.amount) {
                     available++

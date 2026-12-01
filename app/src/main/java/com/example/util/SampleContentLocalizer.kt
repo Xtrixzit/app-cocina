@@ -20,6 +20,7 @@ import java.util.Locale
 object SampleContentLocalizer {
 
     private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
+    private val WHITESPACE_REGEX = Regex("\\s+")
     private val SERVINGS_SUFFIX_REGEX = Regex("""^(.*)\((\d+)\s*(?:porc\.?|serv\.?|porç\.?|port\.?|porciones|servings|porções|portions)\)$""", RegexOption.IGNORE_CASE)
 
     private data class Quad(
@@ -38,7 +39,7 @@ object SampleContentLocalizer {
 
     private fun normalize(raw: String): String {
         val decomposed = Normalizer.normalize(raw.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        return DIACRITICS_REGEX.replace(decomposed, "").replace(Regex("\\s+"), " ").trim()
+        return DIACRITICS_REGEX.replace(decomposed, "").replace(WHITESPACE_REGEX, " ").trim()
     }
 
     private fun resolveLang(context: Context): String {
@@ -291,6 +292,39 @@ object SampleContentLocalizer {
         val keyA = aliasToCanonical[normA]
         val keyB = aliasToCanonical[normB]
         return keyA != null && keyA == keyB
+    }
+
+    /**
+     * O(P) indexed pantry lookup providing O(1) cross-language ingredient matching instead of
+     * nested O(R * I * P) scans during dashboard rendering and production calculations.
+     */
+    class PantryIndex internal constructor(
+        private val byCanonicalKey: Map<String, PantryItem>,
+        private val byNormalizedName: Map<String, PantryItem>
+    ) {
+        fun findMatch(itemName: String): PantryItem? {
+            val norm = normalize(itemName)
+            if (norm.isEmpty()) return null
+            byNormalizedName[norm]?.let { return it }
+            val canonical = aliasToCanonical[norm] ?: return null
+            return byCanonicalKey[canonical]
+        }
+    }
+
+    fun indexPantry(pantryItems: List<PantryItem>): PantryIndex {
+        if (pantryItems.isEmpty()) return PantryIndex(emptyMap(), emptyMap())
+        val byNormalized = HashMap<String, PantryItem>(pantryItems.size * 2)
+        val byCanonical = HashMap<String, PantryItem>(pantryItems.size)
+        for (item in pantryItems) {
+            val norm = normalize(item.name)
+            if (norm.isEmpty()) continue
+            byNormalized.putIfAbsent(norm, item)
+            val canonical = aliasToCanonical[norm]
+            if (canonical != null) {
+                byCanonical.putIfAbsent(canonical, item)
+            }
+        }
+        return PantryIndex(byCanonical, byNormalized)
     }
 
     /**

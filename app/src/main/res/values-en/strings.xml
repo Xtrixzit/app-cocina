@@ -54,7 +54,7 @@
     <string name="settings_language">App Language</string>
     <string name="settings_currency">Currency</string>
     <string name="settings_margin">Target Profit Margin (%)</string>
-    <string name="settings_margin_hint">If left empty or 0, no suggested price or profit is calculated. Example: 30 adds 30% on top of cost.</string>
+    <string name="settings_margin_hint" formatted="false">If left empty or 0, no suggested price or profit is calculated. Example: 30 adds 30% on top of cost.</string>
     <string name="settings_backup_section">Full Backup &amp; Migration</string>
     <string name="settings_export_backup_file">Export Backup (.json)</string>
     <string name="settings_import_backup_file">Import Backup (.json)</string>
@@ -175,7 +175,7 @@
     <string name="recipes_empty_search_tip">Try a different search term</string>
     <string name="recipes_empty_none_tip">Start by tapping \"+ New Recipe\" to save your first recipe.</string>
     <string name="recipes_seed_samples">Load Sample Recipes</string>
-    <string name="recipe_card_pantry_full">100% in pantry</string>
+    <string name="recipe_card_pantry_full" formatted="false">100% in pantry</string>
     <string name="recipe_card_pantry_pct">%1$d%% in pantry</string>
     <string name="recipe_card_difficulty">Difficulty: %1$s</string>
     <string name="recipe_card_servings">%1$d serv.</string>
@@ -378,7 +378,7 @@
     <string name="prod_est_cost_title">Estimated Production Cost</string>
     <string name="prod_cost_per_portion">(%1$s per serving)</string>
     <string name="prod_suggested_price_line">Suggested price (%1$d%%): %2$s • Profit: %3$s</string>
-    <string name="prod_stock_full">100% in Pantry</string>
+    <string name="prod_stock_full" formatted="false">100% in Pantry</string>
     <string name="prod_stock_missing">Missing %1$d ingr.</string>
     <string name="prod_add_shortage">Add Shortages to List</string>
     <string name="prod_register_btn">Record Production</string>
@@ -438,7 +438,7 @@
     <string name="cook_timer_running_banner">Active timer: %1$s (%2$02d:%3$02d)</string>
     <string name="cook_timer_open">Open</string>
     <string name="cook_ready_title">Ready to cook (%1$d)</string>
-    <string name="cook_ready_empty">No 100% ready recipes right now. Check the almost-ready section below.</string>
+    <string name="cook_ready_empty" formatted="false">No 100% ready recipes right now. Check the almost-ready section below.</string>
     <string name="cook_almost_title">Almost ready (%1$d)</string>
     <string name="cook_almost_empty">No recipes in this group.</string>
     <string name="cook_need_title">Need more ingredients (%1$d)</string>
@@ -888,7 +888,7 @@
     <string name="url_https_only_error">Enter a secure URL starting with https://</string>
 
     <!-- Main Dashboard Empty State -->
-    <string name="dashboard_empty_badge">100% your data</string>
+    <string name="dashboard_empty_badge" formatted="false">100% your data</string>
     <string name="dashboard_empty_title">Your kitchen starts fresh</string>
     <string name="dashboard_empty_subtitle">You haven\'t added recipes or pantry items yet. Add your dishes, categories, real costs, and profit margins to get started.</string>
     <string name="dashboard_empty_step1">1. Record your first recipe (Desserts, Bread, Meals, Breakfast, or custom)</string>

@@ -54,7 +54,7 @@
     <string name="settings_language">Idioma de la aplicación</string>
     <string name="settings_currency">Moneda</string>
     <string name="settings_margin">Margen de ganancia sugerido (%)</string>
-    <string name="settings_margin_hint">Si queda vacío o en 0, no se calcula venta ni ganancia. Ejemplo: 30 suma 30% sobre tu costo.</string>
+    <string name="settings_margin_hint" formatted="false">Si queda vacío o en 0, no se calcula venta ni ganancia. Ejemplo: 30 suma 30% sobre tu costo.</string>
     <string name="settings_backup_section">Respaldo completo y migración</string>
     <string name="settings_export_backup_file">Exportar respaldo (.json)</string>
     <string name="settings_import_backup_file">Importar respaldo (.json)</string>
@@ -175,7 +175,7 @@
     <string name="recipes_empty_search_tip">Prueba con otro término de búsqueda</string>
     <string name="recipes_empty_none_tip">Comienza tocando \"+ Nueva Receta\" para guardar tu primera receta.</string>
     <string name="recipes_seed_samples">Cargar recetas de ejemplo</string>
-    <string name="recipe_card_pantry_full">100% en despensa</string>
+    <string name="recipe_card_pantry_full" formatted="false">100% en despensa</string>
     <string name="recipe_card_pantry_pct">%1$d%% en despensa</string>
     <string name="recipe_card_difficulty">Dificultad: %1$s</string>
     <string name="recipe_card_servings">%1$d porc.</string>
@@ -378,7 +378,7 @@
     <string name="prod_est_cost_title">Costo Estimado de Producción</string>
     <string name="prod_cost_per_portion">(%1$s por porción)</string>
     <string name="prod_suggested_price_line">Precio sugerido (%1$d%%): %2$s • Ganancia: %3$s</string>
-    <string name="prod_stock_full">100% en Despensa</string>
+    <string name="prod_stock_full" formatted="false">100% en Despensa</string>
     <string name="prod_stock_missing">Faltan %1$d ingr.</string>
     <string name="prod_add_shortage">Añadir Faltantes a Compras</string>
     <string name="prod_register_btn">Registrar Producción</string>
@@ -438,7 +438,7 @@
     <string name="cook_timer_running_banner">Temporizador activo: %1$s (%2$02d:%3$02d)</string>
     <string name="cook_timer_open">Ver</string>
     <string name="cook_ready_title">Listas para cocinar (%1$d)</string>
-    <string name="cook_ready_empty">No tienes recetas completas al 100% con tu despensa actual. Revisa las opciones casi listas a continuación.</string>
+    <string name="cook_ready_empty" formatted="false">No tienes recetas completas al 100% con tu despensa actual. Revisa las opciones casi listas a continuación.</string>
     <string name="cook_almost_title">Casi listas (%1$d)</string>
     <string name="cook_almost_empty">No hay recetas en esta categoría.</string>
     <string name="cook_need_title">Requieren más ingredientes (%1$d)</string>
@@ -888,7 +888,7 @@
     <string name="url_https_only_error">Ingresa una URL segura que comience con https://</string>
 
     <!-- Main Dashboard Empty State -->
-    <string name="dashboard_empty_badge">100% con tus datos</string>
+    <string name="dashboard_empty_badge" formatted="false">100% con tus datos</string>
     <string name="dashboard_empty_title">Tu cocina empieza desde cero</string>
     <string name="dashboard_empty_subtitle">Aún no has agregado recetas ni productos en tu despensa. Registra tus platos, categorías, costos y ganancias reales para comenzar.</string>
     <string name="dashboard_empty_step1">1. Crea tu primera receta (Postres, Pan, Comidas, Desayunos o personalizada)</string>
