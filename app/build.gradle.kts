@@ -16,7 +16,7 @@ android {
   defaultConfig {
     applicationId = "com.aistudio.recetario.kpvxfz"
     minSdk = 24
-    targetSdk = 34
+    targetSdk = 35
     versionCode = 14
     versionName = "1.1"
     buildConfigField("String", "GITHUB_UPDATE_REPO", "\"Xtrixzit/app-cocina\"")
@@ -79,6 +79,9 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("KEYSTORE_PATH")
+  ignoreList.add("STORE_PASSWORD")
+  ignoreList.add("KEY_PASSWORD")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }

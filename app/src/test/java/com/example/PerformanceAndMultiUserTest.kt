@@ -575,6 +575,10 @@ class PerformanceAndMultiUserTest {
         )
 
         val appInfo = pkgInfo.applicationInfo!!
+        assertTrue(
+            "targetSdkVersion must be >= 35 (Android 15) for Google Play, was ${appInfo.targetSdkVersion}",
+            appInfo.targetSdkVersion >= 35
+        )
         assertEquals("allowBackup must be disabled for clean multi-user isolation", 0, appInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
 
         val requested = pkgInfo.requestedPermissions?.toSet().orEmpty()
