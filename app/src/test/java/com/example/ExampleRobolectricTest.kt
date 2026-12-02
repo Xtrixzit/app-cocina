@@ -36,7 +36,11 @@ import com.example.ui.MainViewModel
 import com.example.ui.UiState
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CookingAssistantScreen
+import com.example.ui.theme.KitchenTheme
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.displayFontFor
+import com.example.ui.theme.bodyFontFor
 import com.example.util.LocaleHelper
 import com.example.util.UnitConverter
 import com.google.firebase.FirebaseApp
@@ -60,6 +64,7 @@ import com.example.ai.RecipePhotoGenState
 import com.example.ai.RecipePhotoGenerator
 import com.example.data.sync.AiReadableExportFormatter
 import com.example.settings.DriveSyncInfo
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -2529,5 +2534,108 @@ class ExampleRobolectricTest {
         AppSettingsPreferences.setLanguageCode(context, "")
         SessionPreferences.setGuestMode(context, false)
         Unit
+    }
+
+    @Test
+    fun `culinary themes persist in settings dialog switch fonts and colors and preserve bottom bar tab colors`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        AppSettingsPreferences.setLanguageCode(context, "es")
+        AppSettingsPreferences.setKitchenTheme(context, KitchenTheme.CLASSIC_NOTEBOOK)
+
+        var activeDisplayFont by mutableStateOf<Any?>(null)
+        var activeBodyFont by mutableStateOf<Any?>(null)
+        var activeIsDark by mutableStateOf(false)
+
+        composeRule.setContent {
+            val activeTheme by AppSettingsPreferences.observeKitchenTheme(context).collectAsState()
+            MyApplicationTheme(kitchenTheme = activeTheme) {
+                val spec = LocalKitchenTheme.current
+                activeDisplayFont = spec.displayFont
+                activeBodyFont = spec.bodyFont
+                activeIsDark = spec.isDark
+                com.example.ui.components.CommercialSettingsDialog(
+                    isGuestMode = true,
+                    currentUserName = "Chef",
+                    currentUserEmail = "",
+                    localGuestCountForMigration = 0,
+                    driveSyncInfo = DriveSyncInfo(),
+                    driveSyncing = false,
+                    driveSyncError = null,
+                    driveActivationUrl = null,
+                    driveNeedsPermissionPrompt = false,
+                    distributionConfig = null,
+                    onDismiss = {},
+                    onSyncCloudNow = {},
+                    onMigrateGuestToCloud = {},
+                    onExportFullBackupJson = {},
+                    onImportFullBackupJson = { _, _ -> },
+                    onActivateLicense = {},
+                    onCheckUpdates = {},
+                    onShowPrivacyPolicy = {},
+                    onDeleteAccount = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("settings_theme_card").performScrollTo().assertIsDisplayed()
+
+        // Classic default fonts
+        assertEquals(displayFontFor(KitchenTheme.CLASSIC_NOTEBOOK), activeDisplayFont)
+        assertEquals(bodyFontFor(KitchenTheme.CLASSIC_NOTEBOOK), activeBodyFont)
+        assertFalse(activeIsDark)
+
+        // Switch to Bistro Gourmet
+        composeRule.onNodeWithTag("theme_option_bistro_gourmet").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(KitchenTheme.BISTRO_GOURMET, AppSettingsPreferences.getKitchenTheme(context))
+        assertEquals(displayFontFor(KitchenTheme.BISTRO_GOURMET), activeDisplayFont)
+        assertEquals(bodyFontFor(KitchenTheme.BISTRO_GOURMET), activeBodyFont)
+        assertFalse(activeIsDark)
+
+        // Switch to Pastry Bakery
+        composeRule.onNodeWithTag("theme_option_pastry_bakery").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(KitchenTheme.PASTRY_BAKERY, AppSettingsPreferences.getKitchenTheme(context))
+        assertEquals(displayFontFor(KitchenTheme.PASTRY_BAKERY), activeDisplayFont)
+        assertEquals(bodyFontFor(KitchenTheme.PASTRY_BAKERY), activeBodyFont)
+
+        // Switch to Chef Chalkboard (Dark)
+        composeRule.onNodeWithTag("theme_option_chef_chalkboard").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(KitchenTheme.CHEF_CHALKBOARD, AppSettingsPreferences.getKitchenTheme(context))
+        assertEquals(displayFontFor(KitchenTheme.CHEF_CHALKBOARD), activeDisplayFont)
+        assertEquals(bodyFontFor(KitchenTheme.CHEF_CHALKBOARD), activeBodyFont)
+        assertTrue(activeIsDark)
+
+        // Verify every culinary theme preserves 5 distinct active bottom bar tab colors
+        // AND transforms borders, button shapes, and card shapes completely
+        val borderStyles = mutableSetOf<com.example.ui.theme.KitchenBorderStyle>()
+        val buttonShapes = mutableSetOf<androidx.compose.ui.graphics.Shape>()
+        val cardShapes = mutableSetOf<androidx.compose.ui.graphics.Shape>()
+        KitchenTheme.entries.forEach { theme ->
+            val spec = com.example.ui.theme.kitchenThemeSpec(theme)
+            borderStyles += spec.borderStyle
+            buttonShapes += spec.buttonShape
+            cardShapes += spec.cardShape
+            assertEquals(theme == KitchenTheme.CLASSIC_NOTEBOOK, spec.allowPlayfulTilt)
+            assertEquals(theme == KitchenTheme.CLASSIC_NOTEBOOK, spec.showWashiTape)
+            assertEquals(
+                5,
+                setOf(
+                    spec.tabRecipes.activeBg,
+                    spec.tabPantry.activeBg,
+                    spec.tabShopping.activeBg,
+                    spec.tabProduction.activeBg,
+                    spec.tabAssistant.activeBg
+                ).size
+            )
+        }
+        assertEquals(4, borderStyles.size)
+        assertEquals(4, buttonShapes.size)
+        assertEquals(4, cardShapes.size)
+
+        // Restore default cleanly
+        AppSettingsPreferences.setKitchenTheme(context, KitchenTheme.CLASSIC_NOTEBOOK)
+        AppSettingsPreferences.setLanguageCode(context, "")
     }
 }

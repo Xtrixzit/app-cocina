@@ -909,4 +909,19 @@
     <string name="manage_categories_custom_section">Suas categorias personalizadas</string>
     <string name="manage_categories_empty_custom">Você ainda não criou categorias personalizadas. Adicione uma acima para reutilizá-la.</string>
     <string name="manage_categories_base_section">Categorias incluídas</string>
+
+    <!-- Culinary Themes & Typography -->
+    <string name="settings_theme_section">Tema e Tipografia da Cozinha</string>
+    <string name="settings_theme_desc">Escolha o estilo visual do seu caderno; cada tema transforma botões, bordas, cartões, fundo e fontes na hora.</string>
+    <string name="theme_active_badge">Ativo</string>
+    <string name="theme_preview_sample_title">Massa ao Limão</string>
+    <string name="theme_preview_sample_body">200 g farinha · 15 min · Custo real</string>
+    <string name="theme_classic_name">Caderno da Vovó</string>
+    <string name="theme_classic_desc">Notas adesivas e traço à mão • Caveat &amp; Patrick Hand</string>
+    <string name="theme_bistro_name">Bistrô Gourmet</string>
+    <string name="theme_bistro_desc">Placas retas e dupla moldura • Playfair &amp; Jakarta</string>
+    <string name="theme_bakery_name">Confeitaria Doce</string>
+    <string name="theme_bakery_desc">Botões pílula e costura pastel • Fredoka &amp; Nunito</string>
+    <string name="theme_chalkboard_name">Quadro do Chef (Escuro)</string>
+    <string name="theme_chalkboard_desc">Comandas chanfradas e giz • Bitter &amp; Work Sans</string>
 </resources>

@@ -5,7 +5,9 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.School
@@ -51,6 +54,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,6 +82,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -104,6 +110,9 @@ import com.example.settings.DriveSyncInfo
 import com.example.ui.theme.BlueprintNavy
 import com.example.ui.theme.CaveatFontFamily
 import com.example.ui.theme.CharcoalInk
+import com.example.ui.theme.KitchenBackgroundPattern
+import com.example.ui.theme.KitchenTheme
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.NotebookPaperBackground
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.ui.theme.PostItMint
@@ -112,6 +121,8 @@ import com.example.ui.theme.PostItPink
 import com.example.ui.theme.PostItSky
 import com.example.ui.theme.PostItYellow
 import com.example.ui.theme.StockGreen
+import com.example.ui.theme.kitchenThemeSpec
+import com.example.ui.theme.scaledDisplaySize
 import com.example.util.LocaleHelper
 import com.example.util.SecurityUtils
 import kotlinx.coroutines.launch
@@ -164,6 +175,8 @@ fun CommercialSettingsDialog(
     val currentCurrency by AppSettingsPreferences.observeCurrency(context).collectAsStateWithLifecycle()
     val currentMargin by AppSettingsPreferences.observeMarginPercent(context).collectAsStateWithLifecycle()
     val savedLicense by AppSettingsPreferences.observeLicenseKey(context).collectAsStateWithLifecycle()
+    val currentTheme by AppSettingsPreferences.observeKitchenTheme(context).collectAsStateWithLifecycle()
+    val theme = LocalKitchenTheme.current
 
     var languageExpanded by remember { mutableStateOf(false) }
     var currencyExpanded by remember { mutableStateOf(false) }
@@ -300,15 +313,19 @@ fun CommercialSettingsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = theme.dialogShape,
             color = NotebookPaperBackground,
             tonalElevation = 4.dp,
             modifier = Modifier
                 .widthIn(max = 580.dp)
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.90f)
-                .clip(RoundedCornerShape(14.dp))
-                .sketchedBorder(color = CharcoalInk, strokeWidthDp = 2.2f, cornerRadiusDp = 14f)
+                .clip(theme.dialogShape)
+                .sketchedBorder(
+                    color = CharcoalInk,
+                    strokeWidthDp = 2.2f,
+                    cornerRadiusDp = theme.defaultCornerRadiusDp
+                )
         ) {
             Column(
                 modifier = Modifier
@@ -331,15 +348,19 @@ fun CommercialSettingsDialog(
                         Text(
                             text = stringResource(R.string.settings_title),
                             fontFamily = CaveatFontFamily,
-                            fontSize = 30.sp,
+                            fontSize = scaledDisplaySize(30f),
                             fontWeight = FontWeight.Bold,
                             color = BlueprintNavy
                         )
                     }
                     Surface(
                         color = PostItYellow,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.sketchedBorder(color = CharcoalInk.copy(alpha = 0.7f), strokeWidthDp = 1.2f)
+                        shape = theme.chipShape,
+                        modifier = Modifier.sketchedBorder(
+                            color = CharcoalInk.copy(alpha = 0.7f),
+                            strokeWidthDp = 1.2f,
+                            cornerRadiusDp = theme.defaultCornerRadiusDp
+                        )
                     ) {
                         Text(
                             text = BuildConfig.VERSION_NAME,
@@ -376,7 +397,7 @@ fun CommercialSettingsDialog(
                             Text(
                                 text = stringResource(R.string.settings_profile_section),
                                 fontFamily = CaveatFontFamily,
-                                fontSize = 23.sp,
+                                fontSize = scaledDisplaySize(23f),
                                 fontWeight = FontWeight.Bold,
                                 color = BlueprintNavy,
                                 modifier = Modifier.testTag("settings_profile_section")
@@ -545,7 +566,7 @@ fun CommercialSettingsDialog(
                                 Text(
                                     text = stringResource(R.string.drive_ai_card_title),
                                     fontFamily = CaveatFontFamily,
-                                    fontSize = 23.sp,
+                                    fontSize = scaledDisplaySize(23f),
                                     fontWeight = FontWeight.Bold,
                                     color = BlueprintNavy
                                 )
@@ -829,13 +850,18 @@ fun CommercialSettingsDialog(
                         }
                     }
 
-                    // 3. General Preferences & Pricing (Sketched Notebook Card)
+                    // 3. General Preferences & Pricing (Theme-Styled Card)
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = theme.cardShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .sketchedBorder(color = CharcoalInk.copy(alpha = 0.72f), strokeWidthDp = 1.6f)
+                            .clip(theme.cardShape)
+                            .sketchedBorder(
+                                color = CharcoalInk.copy(alpha = 0.72f),
+                                strokeWidthDp = 1.6f,
+                                cornerRadiusDp = theme.defaultCornerRadiusDp
+                            )
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -847,7 +873,7 @@ fun CommercialSettingsDialog(
                                 Text(
                                     text = stringResource(R.string.settings_general_section),
                                     fontFamily = CaveatFontFamily,
-                                    fontSize = 23.sp,
+                                    fontSize = scaledDisplaySize(23f),
                                     fontWeight = FontWeight.Bold,
                                     color = BlueprintNavy
                                 )
@@ -938,6 +964,263 @@ fun CommercialSettingsDialog(
                         }
                     }
 
+                    // 3B. Culinary Theme & Typography Selector (Live Style + Button + Typography Preview Cards)
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = theme.cardShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(theme.cardShape)
+                            .sketchedBorder(
+                                color = CharcoalInk.copy(alpha = 0.72f),
+                                strokeWidthDp = 1.6f,
+                                cornerRadiusDp = theme.defaultCornerRadiusDp
+                            )
+                            .testTag("settings_theme_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Palette, contentDescription = null, tint = BlueprintNavy)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_theme_section),
+                                    fontFamily = CaveatFontFamily,
+                                    fontSize = scaledDisplaySize(23f),
+                                    fontWeight = FontWeight.Bold,
+                                    color = BlueprintNavy
+                                )
+                            }
+
+                            Text(
+                                text = stringResource(R.string.settings_theme_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            KitchenTheme.entries.forEach { option ->
+                                val previewSpec = remember(option) { kitchenThemeSpec(option) }
+                                val isSelected = currentTheme == option
+                                val (titleRes, descRes) = when (option) {
+                                    KitchenTheme.CLASSIC_NOTEBOOK -> R.string.theme_classic_name to R.string.theme_classic_desc
+                                    KitchenTheme.BISTRO_GOURMET -> R.string.theme_bistro_name to R.string.theme_bistro_desc
+                                    KitchenTheme.PASTRY_BAKERY -> R.string.theme_bakery_name to R.string.theme_bakery_desc
+                                    KitchenTheme.CHEF_CHALKBOARD -> R.string.theme_chalkboard_name to R.string.theme_chalkboard_desc
+                                }
+                                Surface(
+                                    shape = previewSpec.cardShape,
+                                    color = previewSpec.paperBackground,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(previewSpec.cardShape)
+                                        .sketchedBorder(
+                                            color = if (isSelected) previewSpec.crimsonMarker else previewSpec.charcoalInk.copy(alpha = 0.48f),
+                                            strokeWidthDp = if (isSelected) 2.2f else 1.3f,
+                                            cornerRadiusDp = previewSpec.defaultCornerRadiusDp,
+                                            themeOverride = previewSpec
+                                        )
+                                        .clickable {
+                                            AppSettingsPreferences.setKitchenTheme(context, option)
+                                        }
+                                        .testTag("theme_option_${option.code}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .drawBehind {
+                                                val lineCol = previewSpec.notebookRuledLine
+                                                val marginCol = previewSpec.notebookMarginRed
+                                                when (previewSpec.backgroundPattern) {
+                                                    KitchenBackgroundPattern.RULED_NOTEBOOK -> {
+                                                        val step = 18.dp.toPx()
+                                                        var y = step
+                                                        while (y < size.height) {
+                                                            drawLine(lineCol.copy(alpha = 0.55f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                                                            y += step
+                                                        }
+                                                        val mx = 16.dp.toPx()
+                                                        drawLine(marginCol.copy(alpha = 0.45f), Offset(mx, 0f), Offset(mx, size.height), 1.4.dp.toPx())
+                                                    }
+                                                    KitchenBackgroundPattern.MENU_LINEN -> {
+                                                        val step = 20.dp.toPx()
+                                                        var y = step
+                                                        while (y < size.height) {
+                                                            drawLine(lineCol.copy(alpha = 0.45f), Offset(14.dp.toPx(), y), Offset(size.width - 10.dp.toPx(), y), 0.8.dp.toPx())
+                                                            y += step
+                                                        }
+                                                        drawLine(marginCol.copy(alpha = 0.5f), Offset(10.dp.toPx(), 0f), Offset(10.dp.toPx(), size.height), 1.3.dp.toPx())
+                                                        drawLine(marginCol.copy(alpha = 0.25f), Offset(13.dp.toPx(), 0f), Offset(13.dp.toPx(), size.height), 0.8.dp.toPx())
+                                                    }
+                                                    KitchenBackgroundPattern.BAKERY_DOTS -> {
+                                                        val step = 14.dp.toPx()
+                                                        val r = 1.2.dp.toPx()
+                                                        var rowIdx = 0
+                                                        var y = step * 0.7f
+                                                        while (y < size.height) {
+                                                            var colIdx = 0
+                                                            var x = step * 0.7f
+                                                            while (x < size.width) {
+                                                                val accent = (rowIdx + colIdx) % 4 == 0
+                                                                drawCircle(
+                                                                    color = if (accent) marginCol.copy(alpha = 0.30f) else lineCol.copy(alpha = 0.65f),
+                                                                    radius = r,
+                                                                    center = Offset(x, y)
+                                                                )
+                                                                x += step
+                                                                colIdx++
+                                                            }
+                                                            y += step
+                                                            rowIdx++
+                                                        }
+                                                    }
+                                                    KitchenBackgroundPattern.CHALKBOARD -> {
+                                                        val step = 19.dp.toPx()
+                                                        var y = step
+                                                        while (y < size.height) {
+                                                            drawLine(lineCol.copy(alpha = 0.48f), Offset(0f, y), Offset(size.width, y), 0.8.dp.toPx())
+                                                            y += step
+                                                        }
+                                                        drawLine(marginCol.copy(alpha = 0.45f), Offset(12.dp.toPx(), 0f), Offset(12.dp.toPx(), size.height), 1.4.dp.toPx())
+                                                    }
+                                                }
+                                            }
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = stringResource(titleRes),
+                                                    fontFamily = previewSpec.displayFont,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = if (option == KitchenTheme.CLASSIC_NOTEBOOK) 21.sp else 17.sp,
+                                                    color = previewSpec.blueprintNavy
+                                                )
+                                                Text(
+                                                    text = stringResource(descRes),
+                                                    fontFamily = previewSpec.bodyFont,
+                                                    fontSize = 12.sp,
+                                                    color = previewSpec.charcoalInk.copy(alpha = 0.80f)
+                                                )
+                                            }
+                                            if (isSelected) {
+                                                Surface(
+                                                    color = previewSpec.crimsonMarker,
+                                                    shape = previewSpec.chipShape
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.CheckCircle,
+                                                            contentDescription = null,
+                                                            tint = previewSpec.colorScheme.onPrimary,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                        Text(
+                                                            text = stringResource(R.string.theme_active_badge),
+                                                            fontFamily = previewSpec.bodyFont,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = previewSpec.colorScheme.onPrimary
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Mini culinary style preview: live themed chip + button + typography + tab swatches
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(previewSpec.cardShape)
+                                                .background(previewSpec.colorScheme.surface)
+                                                .sketchedBorder(
+                                                    color = previewSpec.charcoalInk.copy(alpha = 0.35f),
+                                                    strokeWidthDp = 1f,
+                                                    cornerRadiusDp = previewSpec.defaultCornerRadiusDp,
+                                                    themeOverride = previewSpec
+                                                )
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.theme_preview_sample_title),
+                                                    fontFamily = previewSpec.displayFont,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = if (option == KitchenTheme.CLASSIC_NOTEBOOK) 18.sp else 15.sp,
+                                                    color = previewSpec.charcoalInk
+                                                )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Surface(
+                                                        shape = previewSpec.chipShape,
+                                                        color = previewSpec.postItMint,
+                                                        modifier = Modifier.sketchedBorder(
+                                                            color = previewSpec.charcoalInk.copy(alpha = 0.45f),
+                                                            strokeWidthDp = 1f,
+                                                            cornerRadiusDp = previewSpec.defaultCornerRadiusDp,
+                                                            themeOverride = previewSpec
+                                                        )
+                                                    ) {
+                                                        Text(
+                                                            text = "100%",
+                                                            fontFamily = previewSpec.bodyFont,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = previewSpec.onPostIt,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                    listOf(
+                                                        previewSpec.tabRecipes.activeBg,
+                                                        previewSpec.tabPantry.activeBg,
+                                                        previewSpec.tabShopping.activeBg,
+                                                        previewSpec.tabAssistant.activeBg
+                                                    ).forEach { swatch ->
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(width = 14.dp, height = 10.dp)
+                                                                .clip(previewSpec.chipShape)
+                                                                .background(swatch)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            PostItButton(
+                                                text = stringResource(R.string.action_add_short),
+                                                onClick = {
+                                                    AppSettingsPreferences.setKitchenTheme(context, option)
+                                                },
+                                                backgroundColor = previewSpec.postItPeach,
+                                                textColor = previewSpec.onPostIt,
+                                                rotationDegrees = -1.2f,
+                                                fontSize = 14.sp,
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                themeOverride = previewSpec
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // 4. Features & Extra Capabilities Post-It Card (no v3 label)
                     PostItCard(
                         backgroundColor = PostItYellow.copy(alpha = 0.84f),
@@ -953,7 +1236,7 @@ fun CommercialSettingsDialog(
                                 Text(
                                     text = stringResource(R.string.settings_features_section),
                                     fontFamily = CaveatFontFamily,
-                                    fontSize = 23.sp,
+                                    fontSize = scaledDisplaySize(23f),
                                     fontWeight = FontWeight.Bold,
                                     color = BlueprintNavy,
                                     modifier = Modifier.testTag("settings_features_section")
@@ -970,7 +1253,7 @@ fun CommercialSettingsDialog(
                             Text(
                                 text = stringResource(R.string.settings_extras_section),
                                 fontFamily = CaveatFontFamily,
-                                fontSize = 20.sp,
+                                fontSize = scaledDisplaySize(20f),
                                 fontWeight = FontWeight.Bold,
                                 color = BlueprintNavy
                             )
@@ -1009,13 +1292,18 @@ fun CommercialSettingsDialog(
                         }
                     }
 
-                    // 5. Backups & Local Exports (Sketched Notebook Card)
+                    // 5. Backups & Local Exports (Theme-Styled Card)
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = theme.cardShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .sketchedBorder(color = CharcoalInk.copy(alpha = 0.72f), strokeWidthDp = 1.6f)
+                            .clip(theme.cardShape)
+                            .sketchedBorder(
+                                color = CharcoalInk.copy(alpha = 0.72f),
+                                strokeWidthDp = 1.6f,
+                                cornerRadiusDp = theme.defaultCornerRadiusDp
+                            )
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -1024,13 +1312,14 @@ fun CommercialSettingsDialog(
                             Text(
                                 text = stringResource(R.string.settings_backup_section),
                                 fontFamily = CaveatFontFamily,
-                                fontSize = 23.sp,
+                                fontSize = scaledDisplaySize(23f),
                                 fontWeight = FontWeight.Bold,
                                 color = BlueprintNavy
                             )
 
                             OutlinedButton(
                                 onClick = { startDriveSyncFlow() },
+                                shape = theme.buttonShape,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("settings_sync_drive_button")
@@ -1052,6 +1341,7 @@ fun CommercialSettingsDialog(
                                             exportMdLauncher.launch("recetario_ia_$stamp.md")
                                         }
                                     },
+                                    shape = theme.buttonShape,
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("settings_export_md_button")
@@ -1069,6 +1359,7 @@ fun CommercialSettingsDialog(
                                             exportCsvLauncher.launch("recetario_inventario_$stamp.csv")
                                         }
                                     },
+                                    shape = theme.buttonShape,
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("settings_export_csv_button")
@@ -1087,6 +1378,7 @@ fun CommercialSettingsDialog(
                                         exportFileLauncher.launch("recetario_backup_$stamp.json")
                                     }
                                 },
+                                shape = theme.buttonShape,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("export_json_backup_button")
@@ -1100,6 +1392,7 @@ fun CommercialSettingsDialog(
                                 onClick = {
                                     importFileLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                                 },
+                                shape = theme.buttonShape,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("import_json_backup_button")
@@ -1119,6 +1412,7 @@ fun CommercialSettingsDialog(
                                         context.startActivity(Intent.createChooser(sendIntent, null))
                                     }
                                 },
+                                shape = theme.buttonShape,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1138,7 +1432,7 @@ fun CommercialSettingsDialog(
                             Text(
                                 text = stringResource(R.string.settings_updates_section),
                                 fontFamily = CaveatFontFamily,
-                                fontSize = 23.sp,
+                                fontSize = scaledDisplaySize(23f),
                                 fontWeight = FontWeight.Bold,
                                 color = BlueprintNavy,
                                 modifier = Modifier.testTag("settings_updates_section")
@@ -1232,6 +1526,7 @@ fun CommercialSettingsDialog(
                             if (pendingUpdateConfig != null) {
                                 Button(
                                     onClick = { onOpenAvailableUpdate(pendingUpdateConfig) },
+                                    shape = theme.buttonShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("settings_install_update_button")
@@ -1244,6 +1539,7 @@ fun CommercialSettingsDialog(
 
                             OutlinedButton(
                                 onClick = onCheckUpdates,
+                                shape = theme.buttonShape,
                                 enabled = !checkingUpdates,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1265,10 +1561,15 @@ fun CommercialSettingsDialog(
                     // 7. Privacy Policy, License & Delete Account
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = theme.cardShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .sketchedBorder(color = CharcoalInk.copy(alpha = 0.72f), strokeWidthDp = 1.6f)
+                            .clip(theme.cardShape)
+                            .sketchedBorder(
+                                color = CharcoalInk.copy(alpha = 0.72f),
+                                strokeWidthDp = 1.6f,
+                                cornerRadiusDp = theme.defaultCornerRadiusDp
+                            )
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -1289,14 +1590,14 @@ fun CommercialSettingsDialog(
                             Text(
                                 text = stringResource(R.string.settings_license_section),
                                 fontFamily = CaveatFontFamily,
-                                fontSize = 22.sp,
+                                fontSize = scaledDisplaySize(22f),
                                 fontWeight = FontWeight.Bold,
                                 color = BlueprintNavy
                             )
                             if (savedLicense.isNotBlank()) {
                                 Surface(
                                     color = StockGreen.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = theme.chipShape,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -1322,6 +1623,7 @@ fun CommercialSettingsDialog(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Button(
+                                    shape = theme.buttonShape,
                                     onClick = {
                                         if (licenseInput.isNotBlank()) {
                                             onActivateLicense(licenseInput.trim())
@@ -1336,6 +1638,7 @@ fun CommercialSettingsDialog(
 
                             OutlinedButton(
                                 onClick = { showDeleteConfirm = true },
+                                shape = theme.buttonShape,
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                                 modifier = Modifier
                                     .fillMaxWidth()

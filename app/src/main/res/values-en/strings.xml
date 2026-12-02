@@ -909,4 +909,19 @@
     <string name="manage_categories_custom_section">Your custom categories</string>
     <string name="manage_categories_empty_custom">No custom categories yet. Add one above to reuse it anytime.</string>
     <string name="manage_categories_base_section">Included categories</string>
+
+    <!-- Culinary Themes & Typography -->
+    <string name="settings_theme_section">Kitchen Theme &amp; Typography</string>
+    <string name="settings_theme_desc">Choose your recipe book style; each theme transforms buttons, borders, cards, texture, and fonts live.</string>
+    <string name="theme_active_badge">Active</string>
+    <string name="theme_preview_sample_title">Lemon Butter Pasta</string>
+    <string name="theme_preview_sample_body">200 g flour · 15 min · Real cost</string>
+    <string name="theme_classic_name">Grandma\'s Notebook</string>
+    <string name="theme_classic_desc">Taped sticky notes &amp; hand-sketched ink • Caveat &amp; Patrick Hand</string>
+    <string name="theme_bistro_name">Gourmet Bistro</string>
+    <string name="theme_bistro_desc">Crisp plaques &amp; double menu frames • Playfair &amp; Jakarta</string>
+    <string name="theme_bakery_name">Sweet Bakery</string>
+    <string name="theme_bakery_desc">Pill buttons &amp; pastel icing stitch • Fredoka &amp; Nunito</string>
+    <string name="theme_chalkboard_name">Chef\'s Chalkboard (Dark)</string>
+    <string name="theme_chalkboard_desc">Cut-corner tickets &amp; chalk borders • Bitter &amp; Work Sans</string>
 </resources>

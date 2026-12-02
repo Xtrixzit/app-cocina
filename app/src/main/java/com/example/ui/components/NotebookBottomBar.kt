@@ -48,11 +48,8 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.CaveatFontFamily
 import com.example.ui.theme.CrimsonMarker
-import com.example.ui.theme.PostItMint
-import com.example.ui.theme.PostItPeach
-import com.example.ui.theme.PostItPink
-import com.example.ui.theme.PostItSky
-import com.example.ui.theme.PostItYellow
+import com.example.ui.theme.KitchenTheme
+import com.example.ui.theme.LocalKitchenTheme
 
 val TabBackgroundColorKey = SemanticsPropertyKey<Color>("TabBackgroundColor")
 var SemanticsPropertyReceiver.tabBackgroundColor by TabBackgroundColorKey
@@ -73,52 +70,59 @@ fun NotebookBottomBar(
     pendingShoppingCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
+    val theme = LocalKitchenTheme.current
     val tabs = listOf(
         NotebookTabItem(
             title = stringResource(R.string.tab_recipes),
             icon = Icons.Default.MenuBook,
-            activeColor = Color(0xFFFDBA74),
-            inactiveColor = PostItPeach,
-            accentInkColor = Color(0xFF7C2D12),
+            activeColor = theme.tabRecipes.activeBg,
+            inactiveColor = theme.tabRecipes.inactiveBg,
+            accentInkColor = theme.tabRecipes.contentInk,
             testTag = "tab_recipes"
         ),
         NotebookTabItem(
             title = stringResource(R.string.tab_pantry),
             icon = Icons.Default.Inventory2,
-            activeColor = Color(0xFF6EE7B7),
-            inactiveColor = PostItMint,
-            accentInkColor = Color(0xFF14532D),
+            activeColor = theme.tabPantry.activeBg,
+            inactiveColor = theme.tabPantry.inactiveBg,
+            accentInkColor = theme.tabPantry.contentInk,
             testTag = "tab_pantry"
         ),
         NotebookTabItem(
             title = stringResource(R.string.tab_shopping),
             icon = Icons.Default.Checklist,
-            activeColor = Color(0xFF7DD3FC),
-            inactiveColor = PostItSky,
-            accentInkColor = Color(0xFF0C4A6E),
+            activeColor = theme.tabShopping.activeBg,
+            inactiveColor = theme.tabShopping.inactiveBg,
+            accentInkColor = theme.tabShopping.contentInk,
             testTag = "tab_shopping"
         ),
         NotebookTabItem(
             title = stringResource(R.string.tab_production),
             icon = Icons.Default.Scale,
-            activeColor = Color(0xFFFDE047),
-            inactiveColor = PostItYellow,
-            accentInkColor = Color(0xFF713F12),
+            activeColor = theme.tabProduction.activeBg,
+            inactiveColor = theme.tabProduction.inactiveBg,
+            accentInkColor = theme.tabProduction.contentInk,
             testTag = "tab_production"
         ),
         NotebookTabItem(
             title = stringResource(R.string.tab_cooking),
             icon = Icons.Default.RecordVoiceOver,
-            activeColor = Color(0xFFF9A8D4),
-            inactiveColor = PostItPink,
-            accentInkColor = Color(0xFF831843),
+            activeColor = theme.tabAssistant.activeBg,
+            inactiveColor = theme.tabAssistant.inactiveBg,
+            accentInkColor = theme.tabAssistant.contentInk,
             testTag = "tab_assistant"
         )
     )
 
-    val binderBorderColor = Color(0xFFD6D3D1)
-    val bottomBgColor = Color(0xFFF5F0E6)
-    val tabShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
+    val binderBorderColor = theme.bottomBarBorder
+    val bottomBgColor = theme.bottomBarBg
+    val tabShape = theme.tabShape
+    val tabBorderCornerDp = when (theme.theme) {
+        KitchenTheme.CLASSIC_NOTEBOOK -> 10f
+        KitchenTheme.BISTRO_GOURMET -> 4f
+        KitchenTheme.PASTRY_BAKERY -> 22f
+        KitchenTheme.CHEF_CHALKBOARD -> 10f
+    }
 
     Column(
         modifier = modifier
@@ -128,12 +132,17 @@ fun NotebookBottomBar(
                     color = binderBorderColor,
                     start = Offset(0f, 0f),
                     end = Offset(size.width, 0f),
-                    strokeWidth = 2.5f * density
+                    strokeWidth = if (theme.theme == KitchenTheme.BISTRO_GOURMET) 1.6f * density else 2.5f * density
                 )
             }
             .background(bottomBgColor)
             .navigationBarsPadding()
-            .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 6.dp)
+            .padding(
+                start = 6.dp,
+                end = 6.dp,
+                top = if (theme.theme == KitchenTheme.BISTRO_GOURMET) 8.dp else 12.dp,
+                bottom = 6.dp
+            )
     ) {
         Row(
             modifier = Modifier
@@ -144,13 +153,25 @@ fun NotebookBottomBar(
         ) {
             tabs.forEachIndexed { index, tab ->
                 val isSelected = selectedTab == index
+                val targetElevation = when (theme.theme) {
+                    KitchenTheme.CLASSIC_NOTEBOOK -> if (isSelected) 5.dp else 1.5.dp
+                    KitchenTheme.BISTRO_GOURMET -> if (isSelected) 2.dp else 0.dp
+                    KitchenTheme.PASTRY_BAKERY -> if (isSelected) 5.dp else 2.dp
+                    KitchenTheme.CHEF_CHALKBOARD -> if (isSelected) 4.dp else 1.dp
+                }
+                val targetOffset = when (theme.theme) {
+                    KitchenTheme.CLASSIC_NOTEBOOK -> if (isSelected) (-5).dp else 0.dp
+                    KitchenTheme.BISTRO_GOURMET -> if (isSelected) (-2).dp else 0.dp
+                    KitchenTheme.PASTRY_BAKERY -> if (isSelected) (-4).dp else 0.dp
+                    KitchenTheme.CHEF_CHALKBOARD -> if (isSelected) (-4).dp else 0.dp
+                }
                 val elevationDp by animateDpAsState(
-                    targetValue = if (isSelected) 5.dp else 1.5.dp,
+                    targetValue = targetElevation,
                     animationSpec = spring(),
                     label = "tabElevation"
                 )
                 val offsetY by animateDpAsState(
-                    targetValue = if (isSelected) (-5).dp else 0.dp,
+                    targetValue = targetOffset,
                     animationSpec = spring(),
                     label = "tabOffsetY"
                 )
@@ -159,8 +180,8 @@ fun NotebookBottomBar(
                     targetValue = targetBg,
                     label = "tabBgColor"
                 )
-                val inkColor = if (isSelected) Color(0xFF18181B) else tab.accentInkColor
-                val borderInk = if (isSelected) Color(0xFF1C1917) else Color(0xFF44403C)
+                val inkColor = if (isSelected) theme.onPostIt else tab.accentInkColor
+                val borderInk = if (isSelected) theme.charcoalInk else theme.charcoalInk.copy(alpha = 0.65f)
                 val (interactionSource, pressScale) = rememberStampPressState()
 
                 Box(
@@ -187,7 +208,7 @@ fun NotebookBottomBar(
                             .sketchedBorder(
                                 color = borderInk,
                                 strokeWidthDp = if (isSelected) 2.2f else 1.4f,
-                                cornerRadiusDp = 10f
+                                cornerRadiusDp = tabBorderCornerDp
                             )
                             .semantics { tabBackgroundColor = targetBg }
                             .tutorialTarget(tab.testTag)
@@ -200,6 +221,15 @@ fun NotebookBottomBar(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
+                            if (isSelected && theme.theme == KitchenTheme.BISTRO_GOURMET) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(bottom = 3.dp)
+                                        .size(width = 26.dp, height = 2.5.dp)
+                                        .background(inkColor.copy(alpha = 0.85f))
+                                )
+                            }
+
                             Box(contentAlignment = Alignment.TopEnd) {
                                 Icon(
                                     imageVector = tab.icon,
@@ -215,7 +245,7 @@ fun NotebookBottomBar(
                                             .size(17.dp)
                                             .background(CrimsonMarker, CircleShape)
                                             .sketchedBorder(
-                                                color = Color(0xFF18181B),
+                                                color = theme.charcoalInk,
                                                 strokeWidthDp = 1f,
                                                 cornerRadiusDp = 9f
                                             ),
@@ -223,7 +253,7 @@ fun NotebookBottomBar(
                                     ) {
                                         Text(
                                             text = "$pendingShoppingCount",
-                                            color = Color.White,
+                                            color = theme.colorScheme.onPrimary,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -233,23 +263,42 @@ fun NotebookBottomBar(
 
                             Spacer(modifier = Modifier.height(2.dp))
 
+                            val isClassic = theme.theme == KitchenTheme.CLASSIC_NOTEBOOK
                             Text(
                                 text = tab.title,
                                 fontFamily = CaveatFontFamily,
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                                fontSize = if (isSelected) 16.sp else 15.sp,
+                                fontSize = when {
+                                    isClassic && isSelected -> 16.sp
+                                    isClassic -> 15.sp
+                                    isSelected -> 12.sp
+                                    else -> 11.5.sp
+                                },
                                 color = inkColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
 
                             if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 2.dp)
-                                        .size(width = 30.dp, height = 2.5.dp)
-                                        .background(inkColor, RoundedCornerShape(1.dp))
-                                )
+                                when (theme.theme) {
+                                    KitchenTheme.PASTRY_BAKERY -> {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(top = 3.dp)
+                                                .size(5.dp)
+                                                .background(inkColor, CircleShape)
+                                        )
+                                    }
+                                    KitchenTheme.BISTRO_GOURMET -> Unit
+                                    KitchenTheme.CLASSIC_NOTEBOOK, KitchenTheme.CHEF_CHALKBOARD -> {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(top = 2.dp)
+                                                .size(width = 30.dp, height = 2.5.dp)
+                                                .background(inkColor, RoundedCornerShape(1.dp))
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

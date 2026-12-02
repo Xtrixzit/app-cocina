@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -84,12 +85,14 @@ import com.example.ui.components.tutorialTarget
 import com.example.ui.theme.BlueprintNavy
 import com.example.ui.theme.CaveatFontFamily
 import com.example.ui.theme.CharcoalInk
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.ui.theme.PostItMint
 import com.example.ui.theme.PostItPeach
 import com.example.ui.theme.PostItPink
 import com.example.ui.theme.PostItSky
 import com.example.ui.theme.PostItYellow
+import com.example.ui.theme.scaledDisplaySize
 import com.example.util.LocalizedLabels
 import com.example.util.RecipeCategories
 import com.example.util.SampleContentLocalizer
@@ -217,44 +220,59 @@ fun RecipesScreen(
                     }
 
                     item(key = "recipes_search_bar") {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { viewModel.recipeSearchQuery.value = it },
-                            placeholder = {
-                                Text(
-                                    stringResource(R.string.recipes_search_hint),
-                                    fontFamily = PatrickHandFontFamily,
-                                    fontSize = 17.sp
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Search,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            },
-                            trailingIcon = {
-                                if (searchQuery.isNotBlank()) {
-                                    IconButton(onClick = { viewModel.recipeSearchQuery.value = "" }) {
-                                        Icon(
-                                            Icons.Default.Clear,
-                                            contentDescription = stringResource(R.string.action_clear),
-                                            tint = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                            },
+                        val theme = LocalKitchenTheme.current
+                        Surface(
+                            shape = theme.cardShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 2.dp)
                                 .sketchedBorder(
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                                    strokeWidthDp = 1.2f
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                    strokeWidthDp = 1.4f,
+                                    cornerRadiusDp = theme.defaultCornerRadiusDp
                                 )
-                                .testTag("recipe_search_field"),
-                            singleLine = true
-                        )
+                        ) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { viewModel.recipeSearchQuery.value = it },
+                                placeholder = {
+                                    Text(
+                                        stringResource(R.string.recipes_search_hint),
+                                        fontFamily = PatrickHandFontFamily,
+                                        fontSize = 16.sp
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (searchQuery.isNotBlank()) {
+                                        IconButton(onClick = { viewModel.recipeSearchQuery.value = "" }) {
+                                            Icon(
+                                                Icons.Default.Clear,
+                                                contentDescription = stringResource(R.string.action_clear),
+                                                tint = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("recipe_search_field"),
+                                singleLine = true
+                            )
+                        }
                     }
 
                     item(key = "recipes_category_chips") {
@@ -471,7 +489,7 @@ private fun ManageRecipeCategoriesDialog(
             Text(
                 text = stringResource(R.string.manage_categories_title),
                 fontFamily = CaveatFontFamily,
-                fontSize = 28.sp,
+                fontSize = scaledDisplaySize(28f),
                 fontWeight = FontWeight.Bold,
                 color = BlueprintNavy
             )
@@ -539,9 +557,10 @@ private fun ManageRecipeCategoriesDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val chipShape = LocalKitchenTheme.current.chipShape
                         customCategories.forEach { cat ->
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = chipShape,
                                 color = PostItYellow.copy(alpha = 0.85f),
                                 border = BorderStroke(1.2.dp, CharcoalInk.copy(alpha = 0.7f)),
                                 modifier = Modifier.heightIn(min = 42.dp)
@@ -587,9 +606,10 @@ private fun ManageRecipeCategoriesDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    val baseChipShape = LocalKitchenTheme.current.chipShape
                     RecipeCategories.DEFAULT_CATEGORIES.forEach { cat ->
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = baseChipShape,
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
@@ -657,22 +677,28 @@ private fun RecipesHeroSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 2.dp)
                 ) {
+                    val theme = LocalKitchenTheme.current
                     Box(
                         modifier = Modifier
-                            .sketchedBorder(color = MaterialTheme.colorScheme.onSurface, strokeWidthDp = 2.4f)
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), theme.cardShape)
+                            .sketchedBorder(
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                strokeWidthDp = 2.2f,
+                                cornerRadiusDp = theme.defaultCornerRadiusDp
+                            )
                             .padding(horizontal = 14.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.recipes_hero_box),
                             fontFamily = CaveatFontFamily,
-                            fontSize = 30.sp,
+                            fontSize = scaledDisplaySize(30f),
                             color = MaterialTheme.colorScheme.secondary,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = theme.buttonShape,
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         onClick = onOpenChefChat,
                         modifier = Modifier.testTag("recipes_open_chef_chat")
@@ -703,12 +729,17 @@ private fun RecipesHeroSection(
 
             Spacer(modifier = Modifier.width(10.dp))
 
+            val heroTheme = LocalKitchenTheme.current
             Box(
                 modifier = Modifier
                     .size(width = 96.dp, height = 84.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFFFDF8))
-                    .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), strokeWidthDp = 1.6f)
+                    .clip(heroTheme.photoFrameShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .sketchedBorder(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        strokeWidthDp = 1.6f,
+                        cornerRadiusDp = heroTheme.defaultCornerRadiusDp
+                    )
                     .padding(3.dp)
             ) {
                 Image(
@@ -717,7 +748,7 @@ private fun RecipesHeroSection(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(heroTheme.photoFrameShape)
                 )
             }
         }
@@ -733,7 +764,7 @@ private fun RecipesHeroSection(
                 onClick = onNavigateToProduction,
                 backgroundColor = PostItYellow,
                 rotationDegrees = -1.2f,
-                fontSize = 17.sp,
+                fontSize = 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
@@ -747,7 +778,7 @@ private fun RecipesHeroSection(
                 onClick = onNavigateToCheckList,
                 backgroundColor = PostItSky,
                 rotationDegrees = 1.0f,
-                fontSize = 17.sp,
+                fontSize = 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
@@ -761,7 +792,7 @@ private fun RecipesHeroSection(
                 onClick = onNavigateToSurpriseMe,
                 backgroundColor = PostItMint,
                 rotationDegrees = -0.8f,
-                fontSize = 17.sp,
+                fontSize = 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
@@ -775,7 +806,7 @@ private fun RecipesHeroSection(
                 onClick = onShowHelp,
                 backgroundColor = PostItPeach,
                 rotationDegrees = 1.2f,
-                fontSize = 17.sp,
+                fontSize = 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),

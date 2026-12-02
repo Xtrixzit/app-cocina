@@ -909,4 +909,19 @@
     <string name="manage_categories_custom_section">Vos catégories personnalisées</string>
     <string name="manage_categories_empty_custom">Aucune catégorie personnalisée pour le moment. Ajoutez-en une ci-dessus.</string>
     <string name="manage_categories_base_section">Catégories incluses</string>
+
+    <!-- Culinary Themes & Typography -->
+    <string name="settings_theme_section">Thème &amp; Typographie Culinaire</string>
+    <string name="settings_theme_desc">Choisissez le style de votre carnet ; chaque thème transforme boutons, bordures, cartes, fond et polices en direct.</string>
+    <string name="theme_active_badge">Actif</string>
+    <string name="theme_preview_sample_title">Pâtes au Citron</string>
+    <string name="theme_preview_sample_body">200 g farine · 15 min · Coût réel</string>
+    <string name="theme_classic_name">Carnet de Grand-Mère</string>
+    <string name="theme_classic_desc">Post-its et trait à la main • Caveat &amp; Patrick Hand</string>
+    <string name="theme_bistro_name">Bistrot Gourmet</string>
+    <string name="theme_bistro_desc">Plaques droites et double cadre • Playfair &amp; Jakarta</string>
+    <string name="theme_bakery_name">Pâtisserie Douce</string>
+    <string name="theme_bakery_desc">Boutons pilules et couture pastel • Fredoka &amp; Nunito</string>
+    <string name="theme_chalkboard_name">Ardoise de Chef (Sombre)</string>
+    <string name="theme_chalkboard_desc">Bons biseautés et tracé craie • Bitter &amp; Work Sans</string>
 </resources>

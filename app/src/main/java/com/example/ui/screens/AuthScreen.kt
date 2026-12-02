@@ -69,6 +69,7 @@ import com.example.ui.components.PrivacyPolicyDialog
 import com.example.ui.components.notebookPaperBackground
 import com.example.ui.components.sketchedBorder
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.util.LocaleHelper
 
@@ -145,12 +146,17 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val theme = LocalKitchenTheme.current
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(168.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), strokeWidthDp = 1.6f)
+                    .clip(theme.cardShape)
+                    .sketchedBorder(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        strokeWidthDp = 1.6f,
+                        cornerRadiusDp = theme.defaultCornerRadiusDp
+                    )
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_ref_almuerzo_casero),
@@ -168,7 +174,7 @@ fun AuthScreen(
                         )
                 )
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = theme.chipShape,
                     color = Color.Black.copy(alpha = 0.55f),
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -211,9 +217,12 @@ fun AuthScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(theme.cardShape)
                     .background(MaterialTheme.colorScheme.surface)
-                    .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    .sketchedBorder(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        cornerRadiusDp = theme.defaultCornerRadiusDp
+                    )
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -281,7 +290,7 @@ fun AuthScreen(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary
                 ),
-                shape = RoundedCornerShape(12.dp)
+                shape = theme.buttonShape
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
@@ -313,7 +322,7 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .height(50.dp)
                     .testTag("guest_signin_button"),
-                shape = RoundedCornerShape(12.dp)
+                shape = theme.buttonShape
             ) {
                 Icon(
                     imageVector = Icons.Default.PersonOutline,

@@ -51,9 +51,11 @@ import com.example.data.model.PantryItem
 import com.example.settings.AppSettingsPreferences
 import com.example.settings.CurrencyOption
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.StockGreen
 import com.example.ui.theme.StockRed
 import com.example.ui.theme.StockYellow
+import com.example.ui.theme.scaledDisplaySize
 import com.example.util.LocalizedLabels
 import com.example.util.UnitConverter
 
@@ -87,12 +89,17 @@ fun PantryItemCard(
     }
 
     val displayUnit = LocalizedLabels.unit(context, item.unit)
+    val theme = LocalKitchenTheme.current
 
     Card(
+        shape = theme.cardShape,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+            .clip(theme.cardShape)
+            .sketchedBorder(
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                cornerRadiusDp = theme.defaultCornerRadiusDp
+            )
             .testTag("pantry_item_${item.id}"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -105,7 +112,7 @@ fun PantryItemCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = theme.chipShape,
                         color = statusColor.copy(alpha = 0.12f)
                     ) {
                         Row(
@@ -173,7 +180,7 @@ fun PantryItemCard(
             Text(
                 text = item.name,
                 fontFamily = CaveatFontFamily,
-                fontSize = 25.sp,
+                fontSize = scaledDisplaySize(25f),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary
             )
@@ -248,7 +255,7 @@ fun PantryItemCard(
                         Text(
                             text = text,
                             fontFamily = CaveatFontFamily,
-                            fontSize = 24.sp,
+                            fontSize = scaledDisplaySize(24f),
                             fontWeight = FontWeight.Bold,
                             color = if (item.isOutOfStock) StockRed else MaterialTheme.colorScheme.primary
                         )
@@ -270,6 +277,7 @@ fun PantryItemCard(
 
                     FilledTonalIconButton(
                         onClick = { onAdjustStock(-step) },
+                        shape = theme.buttonShape,
                         modifier = Modifier
                             .size(38.dp)
                             .stampClickable { onAdjustStock(-step) }
@@ -286,6 +294,7 @@ fun PantryItemCard(
 
                     FilledTonalIconButton(
                         onClick = { onAdjustStock(step) },
+                        shape = theme.buttonShape,
                         modifier = Modifier
                             .size(38.dp)
                             .stampClickable { onAdjustStock(step) }

@@ -90,6 +90,7 @@ import com.example.ui.components.notebookPaperBackground
 import com.example.ui.components.sketchedBorder
 import com.example.ui.components.tutorialTarget
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.ui.theme.PostItMint
 import com.example.ui.theme.PostItPeach
@@ -257,12 +258,17 @@ fun CookingAssistantScreen(
 
         if (persistedTimer.durationSeconds > 0 && bannerRemainingSec > 0) {
             item {
+                val timerTheme = LocalKitchenTheme.current
                 Surface(
                     color = PostItYellow.copy(alpha = 0.75f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = timerTheme.cardShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .sketchedBorder(color = MaterialTheme.colorScheme.primary, strokeWidthDp = 1.5f)
+                        .sketchedBorder(
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidthDp = 1.5f,
+                            cornerRadiusDp = timerTheme.defaultCornerRadiusDp
+                        )
                 ) {
                     Row(
                         modifier = Modifier
@@ -306,14 +312,19 @@ fun CookingAssistantScreen(
 
         // Universal Background Voice & AI Agent Provider Card (NO in-app AI, NO Widget)
         item {
+            val cardTheme = LocalKitchenTheme.current
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = PostItSky.copy(alpha = 0.35f)
                 ),
-                shape = RoundedCornerShape(12.dp),
+                shape = cardTheme.cardShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .sketchedBorder(color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f), strokeWidthDp = 1.8f)
+                    .sketchedBorder(
+                        color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
+                        strokeWidthDp = 1.8f,
+                        cornerRadiusDp = cardTheme.defaultCornerRadiusDp
+                    )
                     .testTag("voice_provider_info_card")
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -375,7 +386,7 @@ fun CookingAssistantScreen(
                             containerColor = MaterialTheme.colorScheme.secondary,
                             contentColor = MaterialTheme.colorScheme.onSecondary
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = LocalKitchenTheme.current.buttonShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .tutorialTarget("voice_ask_mic_button")

@@ -69,6 +69,7 @@ import com.example.ui.components.ShoppingItemCard
 import com.example.ui.components.notebookPaperBackground
 import com.example.ui.components.sketchedBorder
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.ui.theme.PostItMint
 import com.example.ui.theme.PostItPeach
@@ -149,11 +150,16 @@ fun ShoppingListScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item(key = "shopping_header_quick_add") {
+                val theme = LocalKitchenTheme.current
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .sketchedBorder(color = MaterialTheme.colorScheme.onSurface, strokeWidthDp = 2f)
+                            .sketchedBorder(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                strokeWidthDp = 2f,
+                                cornerRadiusDp = theme.defaultCornerRadiusDp
+                            )
                             .padding(horizontal = 16.dp, vertical = 4.dp)
                     ) {
                         Text(
@@ -166,10 +172,14 @@ fun ShoppingListScreen(
                     }
 
                     Card(
+                        shape = theme.cardShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)),
+                            .sketchedBorder(
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                cornerRadiusDp = theme.defaultCornerRadiusDp
+                            ),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {

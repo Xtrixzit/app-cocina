@@ -35,7 +35,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -68,6 +70,7 @@ import com.example.ui.components.ShareInventoryDialog
 import com.example.ui.components.notebookPaperBackground
 import com.example.ui.components.sketchedBorder
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.ui.theme.PostItMint
 import com.example.ui.theme.PostItPeach
@@ -76,6 +79,7 @@ import com.example.ui.theme.PostItYellow
 import com.example.ui.theme.StockGreen
 import com.example.ui.theme.StockRed
 import com.example.ui.theme.StockYellow
+import com.example.ui.theme.scaledDisplaySize
 import com.example.util.LocalizedLabels
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -136,17 +140,23 @@ fun PantryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item(key = "pantry_controls") {
+                val theme = LocalKitchenTheme.current
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .sketchedBorder(color = MaterialTheme.colorScheme.onSurface, strokeWidthDp = 2f)
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), theme.cardShape)
+                            .sketchedBorder(
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                strokeWidthDp = 2f,
+                                cornerRadiusDp = theme.defaultCornerRadiusDp
+                            )
                             .padding(horizontal = 14.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.pantry_header),
                             fontFamily = CaveatFontFamily,
-                            fontSize = 28.sp,
+                            fontSize = scaledDisplaySize(28f),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -158,43 +168,57 @@ fun PantryScreen(
                             .padding(horizontal = 16.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { viewModel.pantrySearchQuery.value = it },
-                            placeholder = {
-                                Text(
-                                    stringResource(R.string.pantry_search_hint),
-                                    fontFamily = PatrickHandFontFamily,
-                                    fontSize = 17.sp
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Search,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            },
-                            trailingIcon = {
-                                if (searchQuery.isNotBlank()) {
-                                    IconButton(onClick = { viewModel.pantrySearchQuery.value = "" }) {
-                                        Icon(
-                                            Icons.Default.Clear,
-                                            contentDescription = stringResource(R.string.action_clear),
-                                            tint = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                            },
+                        Surface(
+                            shape = theme.cardShape,
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                             modifier = Modifier
                                 .weight(1f)
                                 .sketchedBorder(
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                                    strokeWidthDp = 1.2f
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                    strokeWidthDp = 1.4f,
+                                    cornerRadiusDp = theme.defaultCornerRadiusDp
                                 )
-                                .testTag("pantry_search_field"),
-                            singleLine = true
-                        )
+                        ) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { viewModel.pantrySearchQuery.value = it },
+                                placeholder = {
+                                    Text(
+                                        stringResource(R.string.pantry_search_hint),
+                                        fontFamily = PatrickHandFontFamily,
+                                        fontSize = 16.sp
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (searchQuery.isNotBlank()) {
+                                        IconButton(onClick = { viewModel.pantrySearchQuery.value = "" }) {
+                                            Icon(
+                                                Icons.Default.Clear,
+                                                contentDescription = stringResource(R.string.action_clear),
+                                                tint = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("pantry_search_field"),
+                                singleLine = true
+                            )
+                        }
 
                         Spacer(modifier = Modifier.width(8.dp))
 
@@ -303,13 +327,19 @@ fun PantryScreen(
                 is UiState.Success -> {
                     if (allItems.isNotEmpty()) {
                         item(key = "pantry_summary_card") {
+                            val summaryTheme = LocalKitchenTheme.current
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                shape = RoundedCornerShape(16.dp),
+                                    .padding(horizontal = 16.dp)
+                                    .sketchedBorder(
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                                        strokeWidthDp = 1.2f,
+                                        cornerRadiusDp = summaryTheme.defaultCornerRadiusDp
+                                    ),
+                                shape = summaryTheme.cardShape,
                                 colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                                 )
                             ) {
                                 Column(
@@ -407,7 +437,7 @@ fun PantryScreen(
                                         else -> stringResource(R.string.pantry_empty_title)
                                     },
                                     fontFamily = CaveatFontFamily,
-                                    fontSize = 24.sp,
+                                    fontSize = scaledDisplaySize(24f),
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     textAlign = TextAlign.Center

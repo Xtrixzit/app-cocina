@@ -132,14 +132,22 @@ data class TutorialStepSpec(
 )
 
 object GuidedTutorialCatalog {
-    val steps: List<TutorialStepSpec> = listOf(
-        TutorialStepSpec(
-            index = 0,
-            targetTab = 0,
-            spotlightTargetId = "topbar_actions",
-            defaultCardAtTop = false,
-            icon = Icons.Default.Tune,
-            accentColor = PostItYellow,
+    val steps: List<TutorialStepSpec>
+        @Composable
+        get() {
+            val yellow = PostItYellow
+            val peach = PostItPeach
+            val sky = PostItSky
+            val mint = PostItMint
+            return remember(yellow, peach, sky, mint) {
+                listOf(
+                    TutorialStepSpec(
+                        index = 0,
+                        targetTab = 0,
+                        spotlightTargetId = "topbar_actions",
+                        defaultCardAtTop = false,
+                        icon = Icons.Default.Tune,
+                        accentColor = yellow,
             titleResId = R.string.tutorial_step1_title,
             subtitleResId = R.string.tutorial_step1_sub,
             bullets = listOf(
@@ -154,107 +162,109 @@ object GuidedTutorialCatalog {
             targetTab = 0,
             spotlightTargetId = "add_recipe_fab",
             defaultCardAtTop = true,
-            icon = Icons.AutoMirrored.Filled.MenuBook,
-            accentColor = PostItPeach,
-            titleResId = R.string.tutorial_step2_title,
-            subtitleResId = R.string.tutorial_step2_sub,
-            bullets = listOf(
-                TutorialFeatureBullet(R.string.tutorial_step2_b1_title, R.string.tutorial_step2_b1_desc),
-                TutorialFeatureBullet(R.string.tutorial_step2_b2_title, R.string.tutorial_step2_b2_desc),
-                TutorialFeatureBullet(R.string.tutorial_step2_b3_title, R.string.tutorial_step2_b3_desc)
-            )
-        ),
-        TutorialStepSpec(
-            index = 2,
-            targetTab = 0,
-            spotlightTargetId = "tab_recipes",
-            defaultCardAtTop = true,
-            icon = Icons.Default.RestaurantMenu,
-            accentColor = PostItSky,
-            titleResId = R.string.tutorial_step3_title,
-            subtitleResId = R.string.tutorial_step3_sub,
-            bullets = listOf(
-                TutorialFeatureBullet(R.string.tutorial_step3_b1_title, R.string.tutorial_step3_b1_desc),
-                TutorialFeatureBullet(R.string.tutorial_step3_b2_title, R.string.tutorial_step3_b2_desc),
-                TutorialFeatureBullet(R.string.tutorial_step3_b3_title, R.string.tutorial_step3_b3_desc)
-            )
-        ),
-        TutorialStepSpec(
-            index = 3,
-            targetTab = 1,
-            spotlightTargetId = "tab_pantry",
-            defaultCardAtTop = true,
-            icon = Icons.Default.Inventory2,
-            accentColor = PostItMint,
-            titleResId = R.string.tutorial_step4_title,
-            subtitleResId = R.string.tutorial_step4_sub,
-            bullets = listOf(
-                TutorialFeatureBullet(R.string.tutorial_step4_b1_title, R.string.tutorial_step4_b1_desc),
-                TutorialFeatureBullet(R.string.tutorial_step4_b2_title, R.string.tutorial_step4_b2_desc),
-                TutorialFeatureBullet(R.string.tutorial_step4_b3_title, R.string.tutorial_step4_b3_desc)
-            )
-        ),
-        TutorialStepSpec(
-            index = 4,
-            targetTab = 2,
-            spotlightTargetId = "tab_shopping",
-            defaultCardAtTop = true,
-            icon = Icons.Default.ShoppingCart,
-            accentColor = PostItYellow,
-            titleResId = R.string.tutorial_step5_title,
-            subtitleResId = R.string.tutorial_step5_sub,
-            bullets = listOf(
-                TutorialFeatureBullet(R.string.tutorial_step5_b1_title, R.string.tutorial_step5_b1_desc),
-                TutorialFeatureBullet(R.string.tutorial_step5_b2_title, R.string.tutorial_step5_b2_desc),
-                TutorialFeatureBullet(R.string.tutorial_step5_b3_title, R.string.tutorial_step5_b3_desc)
-            )
-        ),
-        TutorialStepSpec(
-            index = 5,
-            targetTab = 3,
-            spotlightTargetId = "tab_production",
-            defaultCardAtTop = true,
-            icon = Icons.Default.Calculate,
-            accentColor = PostItPeach,
-            titleResId = R.string.tutorial_step6_title,
-            subtitleResId = R.string.tutorial_step6_sub,
-            bullets = listOf(
-                TutorialFeatureBullet(R.string.tutorial_step6_b1_title, R.string.tutorial_step6_b1_desc),
-                TutorialFeatureBullet(R.string.tutorial_step6_b2_title, R.string.tutorial_step6_b2_desc),
-                TutorialFeatureBullet(R.string.tutorial_step6_b3_title, R.string.tutorial_step6_b3_desc)
-            )
-        ),
-        TutorialStepSpec(
-            index = 6,
-            targetTab = 4,
-            spotlightTargetId = "voice_ask_mic_button",
-            defaultCardAtTop = true,
-            icon = Icons.Default.RecordVoiceOver,
-            accentColor = PostItSky,
-            titleResId = R.string.tutorial_step7_title,
-            subtitleResId = R.string.tutorial_step7_sub,
-            bullets = listOf(
-                TutorialFeatureBullet(R.string.tutorial_step7_b1_title, R.string.tutorial_step7_b1_desc),
-                TutorialFeatureBullet(R.string.tutorial_step7_b2_title, R.string.tutorial_step7_b2_desc),
-                TutorialFeatureBullet(R.string.tutorial_step7_b3_title, R.string.tutorial_step7_b3_desc)
-            )
-        ),
-        TutorialStepSpec(
-            index = 7,
-            targetTab = 4,
-            spotlightTargetId = "action_settings",
-            defaultCardAtTop = false,
-            icon = Icons.Default.CloudSync,
-            accentColor = PostItMint,
-            titleResId = R.string.tutorial_step8_title,
-            subtitleResId = R.string.tutorial_step8_sub,
-            bullets = listOf(
-                TutorialFeatureBullet(R.string.tutorial_step8_b1_title, R.string.tutorial_step8_b1_desc),
-                TutorialFeatureBullet(R.string.tutorial_step8_b2_title, R.string.tutorial_step8_b2_desc),
-                TutorialFeatureBullet(R.string.tutorial_step8_b3_title, R.string.tutorial_step8_b3_desc)
-            )
-        )
-    )
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        accentColor = peach,
+                        titleResId = R.string.tutorial_step2_title,
+                        subtitleResId = R.string.tutorial_step2_sub,
+                        bullets = listOf(
+                            TutorialFeatureBullet(R.string.tutorial_step2_b1_title, R.string.tutorial_step2_b1_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step2_b2_title, R.string.tutorial_step2_b2_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step2_b3_title, R.string.tutorial_step2_b3_desc)
+                        )
+                    ),
+                    TutorialStepSpec(
+                        index = 2,
+                        targetTab = 0,
+                        spotlightTargetId = "tab_recipes",
+                        defaultCardAtTop = true,
+                        icon = Icons.Default.RestaurantMenu,
+                        accentColor = sky,
+                        titleResId = R.string.tutorial_step3_title,
+                        subtitleResId = R.string.tutorial_step3_sub,
+                        bullets = listOf(
+                            TutorialFeatureBullet(R.string.tutorial_step3_b1_title, R.string.tutorial_step3_b1_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step3_b2_title, R.string.tutorial_step3_b2_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step3_b3_title, R.string.tutorial_step3_b3_desc)
+                        )
+                    ),
+                    TutorialStepSpec(
+                        index = 3,
+                        targetTab = 1,
+                        spotlightTargetId = "tab_pantry",
+                        defaultCardAtTop = true,
+                        icon = Icons.Default.Inventory2,
+                        accentColor = mint,
+                        titleResId = R.string.tutorial_step4_title,
+                        subtitleResId = R.string.tutorial_step4_sub,
+                        bullets = listOf(
+                            TutorialFeatureBullet(R.string.tutorial_step4_b1_title, R.string.tutorial_step4_b1_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step4_b2_title, R.string.tutorial_step4_b2_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step4_b3_title, R.string.tutorial_step4_b3_desc)
+                        )
+                    ),
+                    TutorialStepSpec(
+                        index = 4,
+                        targetTab = 2,
+                        spotlightTargetId = "tab_shopping",
+                        defaultCardAtTop = true,
+                        icon = Icons.Default.ShoppingCart,
+                        accentColor = yellow,
+                        titleResId = R.string.tutorial_step5_title,
+                        subtitleResId = R.string.tutorial_step5_sub,
+                        bullets = listOf(
+                            TutorialFeatureBullet(R.string.tutorial_step5_b1_title, R.string.tutorial_step5_b1_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step5_b2_title, R.string.tutorial_step5_b2_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step5_b3_title, R.string.tutorial_step5_b3_desc)
+                        )
+                    ),
+                    TutorialStepSpec(
+                        index = 5,
+                        targetTab = 3,
+                        spotlightTargetId = "tab_production",
+                        defaultCardAtTop = true,
+                        icon = Icons.Default.Calculate,
+                        accentColor = peach,
+                        titleResId = R.string.tutorial_step6_title,
+                        subtitleResId = R.string.tutorial_step6_sub,
+                        bullets = listOf(
+                            TutorialFeatureBullet(R.string.tutorial_step6_b1_title, R.string.tutorial_step6_b1_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step6_b2_title, R.string.tutorial_step6_b2_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step6_b3_title, R.string.tutorial_step6_b3_desc)
+                        )
+                    ),
+                    TutorialStepSpec(
+                        index = 6,
+                        targetTab = 4,
+                        spotlightTargetId = "voice_ask_mic_button",
+                        defaultCardAtTop = true,
+                        icon = Icons.Default.RecordVoiceOver,
+                        accentColor = sky,
+                        titleResId = R.string.tutorial_step7_title,
+                        subtitleResId = R.string.tutorial_step7_sub,
+                        bullets = listOf(
+                            TutorialFeatureBullet(R.string.tutorial_step7_b1_title, R.string.tutorial_step7_b1_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step7_b2_title, R.string.tutorial_step7_b2_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step7_b3_title, R.string.tutorial_step7_b3_desc)
+                        )
+                    ),
+                    TutorialStepSpec(
+                        index = 7,
+                        targetTab = 4,
+                        spotlightTargetId = "action_settings",
+                        defaultCardAtTop = false,
+                        icon = Icons.Default.CloudSync,
+                        accentColor = mint,
+                        titleResId = R.string.tutorial_step8_title,
+                        subtitleResId = R.string.tutorial_step8_sub,
+                        bullets = listOf(
+                            TutorialFeatureBullet(R.string.tutorial_step8_b1_title, R.string.tutorial_step8_b1_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step8_b2_title, R.string.tutorial_step8_b2_desc),
+                            TutorialFeatureBullet(R.string.tutorial_step8_b3_title, R.string.tutorial_step8_b3_desc)
+                        )
+                    )
+                )
+            }
+        }
 }
 
 /**

@@ -93,7 +93,10 @@ import com.example.ui.components.PostItCard
 import com.example.ui.components.PostItFilterChip
 import com.example.ui.components.notebookPaperBackground
 import com.example.ui.components.sketchedBorder
+import com.example.ui.theme.BlueprintNavy
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.CharcoalInk
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.ui.theme.PostItMint
 import com.example.ui.theme.PostItPeach
@@ -271,12 +274,17 @@ fun RecipeDetailScreen(
             val heroImageModel = remember(effectivePhotoUri) {
                 ImageUtils.toImageModel(effectivePhotoUri)
             }
+            val theme = LocalKitchenTheme.current
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(230.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), strokeWidthDp = 1.8f)
+                    .clip(theme.cardShape)
+                    .sketchedBorder(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        strokeWidthDp = 1.8f,
+                        cornerRadiusDp = theme.defaultCornerRadiusDp
+                    )
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -286,7 +294,7 @@ fun RecipeDetailScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(theme.cardShape)
                 )
             }
 
@@ -298,7 +306,7 @@ fun RecipeDetailScreen(
                 ) {
                     if (recipe.category.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = theme.chipShape,
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
@@ -315,7 +323,7 @@ fun RecipeDetailScreen(
 
                     if (recipe.difficulty.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = theme.chipShape,
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(
@@ -334,10 +342,13 @@ fun RecipeDetailScreen(
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(8.dp),
+                shape = theme.cardShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)),
+                    .sketchedBorder(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        cornerRadiusDp = theme.defaultCornerRadiusDp
+                    ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Row(
@@ -422,10 +433,13 @@ fun RecipeDetailScreen(
             // Servings Scaler
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(8.dp),
+                shape = theme.cardShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)),
+                    .sketchedBorder(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        cornerRadiusDp = theme.defaultCornerRadiusDp
+                    ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -452,6 +466,7 @@ fun RecipeDetailScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FilledTonalIconButton(
                                 onClick = { onServingsChanged(targetServings - 1) },
+                                shape = theme.buttonShape,
                                 enabled = targetServings > 1,
                                 modifier = Modifier.testTag("servings_decrease")
                             ) {
@@ -482,6 +497,7 @@ fun RecipeDetailScreen(
 
                             FilledTonalIconButton(
                                 onClick = { onServingsChanged(targetServings + 1) },
+                                shape = theme.buttonShape,
                                 modifier = Modifier.testTag("servings_increase")
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.recipe_detail_more_servings))
@@ -514,6 +530,7 @@ fun RecipeDetailScreen(
                                 customServingsInput = targetServings.toString()
                                 showCustomServingsDialog = true
                             },
+                            shape = theme.buttonShape,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                             modifier = Modifier.testTag("recipe_detail_custom_servings_btn")
                         ) {
@@ -532,9 +549,12 @@ fun RecipeDetailScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)),
+                    .sketchedBorder(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        cornerRadiusDp = theme.defaultCornerRadiusDp
+                    ),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(8.dp)
+                shape = theme.cardShape
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -922,14 +942,14 @@ fun RecipeDetailScreen(
                         fontFamily = CaveatFontFamily,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E3A8A)
+                        color = BlueprintNavy
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = recipe.notes,
                         fontFamily = PatrickHandFontFamily,
                         fontSize = 17.sp,
-                        color = Color(0xFF18181B)
+                        color = CharcoalInk
                     )
                 }
             }

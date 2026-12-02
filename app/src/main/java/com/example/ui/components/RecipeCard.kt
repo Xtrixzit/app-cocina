@@ -52,10 +52,13 @@ import com.example.data.model.Recipe
 import com.example.settings.AppSettingsPreferences
 import com.example.settings.CurrencyOption
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.KitchenTheme
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.ui.theme.PostItTape
 import com.example.ui.theme.StockGreen
 import com.example.ui.theme.StockYellow
+import com.example.ui.theme.scaledDisplaySize
 import com.example.util.ImageUtils
 import com.example.util.LocalizedLabels
 
@@ -70,14 +73,17 @@ fun RecipeCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val theme = LocalKitchenTheme.current
 
     Card(
+        shape = theme.cardShape,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(theme.cardShape)
             .sketchedBorder(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                strokeWidthDp = 1.8f
+                strokeWidthDp = 1.8f,
+                cornerRadiusDp = theme.defaultCornerRadiusDp
             )
             .stampClickable(onClick = onClick)
             .testTag("recipe_card_${recipe.id}"),
@@ -85,14 +91,55 @@ fun RecipeCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box {
-            // Washi tape accent in top corner
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-16).dp, y = (-4).dp)
-                    .size(width = 38.dp, height = 10.dp)
-                    .background(PostItTape, RoundedCornerShape(1.dp))
-            )
+            // Theme-specific card ornament in top corner
+            when (theme.theme) {
+                KitchenTheme.CLASSIC_NOTEBOOK -> {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 16.dp)
+                            .size(width = 36.dp, height = 7.dp)
+                            .background(PostItTape, RoundedCornerShape(bottomStart = 2.dp, bottomEnd = 2.dp))
+                    )
+                }
+                KitchenTheme.BISTRO_GOURMET -> {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 5.dp)
+                            .size(width = 48.dp, height = 2.dp)
+                            .background(theme.crimsonMarker.copy(alpha = 0.6f))
+                    )
+                }
+                KitchenTheme.PASTRY_BAKERY -> {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .background(theme.crimsonMarker.copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .background(theme.blueprintNavy.copy(alpha = 0.45f), androidx.compose.foundation.shape.CircleShape)
+                        )
+                    }
+                }
+                KitchenTheme.CHEF_CHALKBOARD -> {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 6.dp, end = 14.dp)
+                            .size(width = 22.dp, height = 2.5.dp)
+                            .background(theme.crimsonMarker.copy(alpha = 0.85f))
+                    )
+                }
+            }
 
             Column(modifier = Modifier.padding(14.dp)) {
                 // Top row with Category and Feasibility
@@ -103,14 +150,14 @@ fun RecipeCard(
                 ) {
                     if (recipe.category.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = theme.chipShape,
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
                         ) {
                             Text(
                                 text = LocalizedLabels.recipeCategory(context, recipe.category).uppercase(),
                                 fontFamily = CaveatFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                fontSize = scaledDisplaySize(15f),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
@@ -128,7 +175,7 @@ fun RecipeCard(
                         )
 
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = theme.chipShape,
                             color = statusColor.copy(alpha = 0.15f)
                         ) {
                             Row(
@@ -169,14 +216,15 @@ fun RecipeCard(
                     Box(
                         modifier = Modifier
                             .size(76.dp)
-                            .shadow(2.dp, RoundedCornerShape(3.dp))
+                            .shadow(2.dp, theme.photoFrameShape)
                             .background(
-                                color = Color(0xFFFFFDF8),
-                                shape = RoundedCornerShape(3.dp)
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = theme.photoFrameShape
                             )
                             .sketchedBorder(
-                                color = Color(0xFF18181B),
-                                strokeWidthDp = 1.6f
+                                color = MaterialTheme.colorScheme.onSurface,
+                                strokeWidthDp = 1.6f,
+                                cornerRadiusDp = theme.defaultCornerRadiusDp
                             )
                             .padding(4.dp),
                         contentAlignment = Alignment.Center
@@ -193,7 +241,7 @@ fun RecipeCard(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(2.dp))
+                                .clip(theme.photoFrameShape)
                         )
                     }
 
@@ -201,10 +249,10 @@ fun RecipeCard(
                         Text(
                             text = recipe.title,
                             fontFamily = CaveatFontFamily,
-                            fontSize = 24.sp,
+                            fontSize = scaledDisplaySize(24f),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.secondary,
-                            lineHeight = 26.sp
+                            lineHeight = scaledDisplaySize(26f)
                         )
 
                         if (recipe.difficulty.isNotBlank()) {
@@ -266,7 +314,7 @@ private fun DetailPill(
     text: String
 ) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = LocalKitchenTheme.current.chipShape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     ) {
         Row(

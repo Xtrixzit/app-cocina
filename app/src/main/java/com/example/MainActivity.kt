@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -104,7 +105,9 @@ import com.example.ui.screens.RecipeFormDialog
 import com.example.ui.screens.RecipesScreen
 import com.example.ui.screens.ShoppingListScreen
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.scaledDisplaySize
 import com.example.util.AppShortcutsUpdater
 import com.example.util.LocaleHelper
 import com.example.util.UpdateNotificationHelper
@@ -146,7 +149,22 @@ class MainActivity : ComponentActivity() {
         )
         voiceLaunchState = resolveVoiceLaunchRequest(intent)
         setContent {
-            MyApplicationTheme {
+            val kitchenTheme by AppSettingsPreferences.observeKitchenTheme(this)
+                .collectAsStateWithLifecycle()
+            LaunchedEffect(kitchenTheme.isDark) {
+                if (kitchenTheme.isDark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                    )
+                } else {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                    )
+                }
+            }
+            MyApplicationTheme(kitchenTheme = kitchenTheme) {
                 AppNavigation(
                     initialTab = voiceLaunchState.tab,
                     voiceLaunchRequest = voiceLaunchState,
@@ -541,116 +559,122 @@ fun MainFeatureScreen(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
-                TopAppBar(
-                    title = {
-                        if (selectedTab == 0) {
-                            Text(
-                                text = stringResource(R.string.topbar_recipes),
-                                fontFamily = CaveatFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 24.sp,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        } else {
-                            val title = when (selectedTab) {
-                                1 -> stringResource(R.string.topbar_pantry)
-                                2 -> stringResource(R.string.topbar_shopping)
-                                3 -> stringResource(R.string.topbar_production)
-                                4 -> stringResource(R.string.topbar_cooking)
-                                else -> stringResource(R.string.app_name)
-                            }
-                            Text(
-                                text = title,
-                                fontFamily = CaveatFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 26.sp,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        actionIconContentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    actions = {
-                        if (isGuestMode) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(12.dp),
-                                onClick = { showAccountDialog = true },
-                                modifier = Modifier
-                                    .padding(end = 4.dp)
-                                    .testTag("guest_mode_badge")
-                            ) {
+                Column {
+                    TopAppBar(
+                        title = {
+                            if (selectedTab == 0) {
                                 Text(
-                                    text = stringResource(R.string.guest_badge_short),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = stringResource(R.string.topbar_recipes),
+                                    fontFamily = CaveatFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    fontSize = scaledDisplaySize(24f),
+                                    color = MaterialTheme.colorScheme.secondary
                                 )
+                            } else {
+                                val title = when (selectedTab) {
+                                    1 -> stringResource(R.string.topbar_pantry)
+                                    2 -> stringResource(R.string.topbar_shopping)
+                                    3 -> stringResource(R.string.topbar_production)
+                                    4 -> stringResource(R.string.topbar_cooking)
+                                    else -> stringResource(R.string.app_name)
+                                }
+                                Text(
+                                    text = title,
+                                    fontFamily = CaveatFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = scaledDisplaySize(26f),
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                            actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        actions = {
+                            if (isGuestMode) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = LocalKitchenTheme.current.chipShape,
+                                    onClick = { showAccountDialog = true },
+                                    modifier = Modifier
+                                        .padding(end = 4.dp)
+                                        .testTag("guest_mode_badge")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.guest_badge_short),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.tutorialTarget("topbar_actions")
+                            ) {
+                                IconButton(
+                                    onClick = { showChefChatDialog = true },
+                                    modifier = Modifier
+                                        .tutorialTarget("action_chef_chat")
+                                        .testTag("action_chef_chat")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = stringResource(R.string.cd_chef_chat),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { showSettingsDialog = true },
+                                    modifier = Modifier
+                                        .tutorialTarget("action_settings")
+                                        .testTag("action_settings")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = stringResource(R.string.cd_settings),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { showAccountDialog = true },
+                                    modifier = Modifier
+                                        .tutorialTarget("action_account")
+                                        .testTag("action_account")
+                                ) {
+                                    Icon(
+                                        Icons.Default.AccountCircle,
+                                        contentDescription = if (isGuestMode) {
+                                            stringResource(R.string.cd_guest_mode)
+                                        } else {
+                                            stringResource(R.string.cd_cloud_account)
+                                        },
+                                        tint = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { showAboutDialog = true },
+                                    modifier = Modifier
+                                        .tutorialTarget("action_about")
+                                        .testTag("action_about")
+                                ) {
+                                    Icon(
+                                        Icons.Default.Info,
+                                        contentDescription = stringResource(R.string.cd_info),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.tutorialTarget("topbar_actions")
-                        ) {
-                            IconButton(
-                                onClick = { showChefChatDialog = true },
-                                modifier = Modifier
-                                    .tutorialTarget("action_chef_chat")
-                                    .testTag("action_chef_chat")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = stringResource(R.string.cd_chef_chat),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            IconButton(
-                                onClick = { showSettingsDialog = true },
-                                modifier = Modifier
-                                    .tutorialTarget("action_settings")
-                                    .testTag("action_settings")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Settings,
-                                    contentDescription = stringResource(R.string.cd_settings),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            IconButton(
-                                onClick = { showAccountDialog = true },
-                                modifier = Modifier
-                                    .tutorialTarget("action_account")
-                                    .testTag("action_account")
-                            ) {
-                                Icon(
-                                    Icons.Default.AccountCircle,
-                                    contentDescription = if (isGuestMode) {
-                                        stringResource(R.string.cd_guest_mode)
-                                    } else {
-                                        stringResource(R.string.cd_cloud_account)
-                                    },
-                                    tint = MaterialTheme.colorScheme.secondary
-                                )
-                            }
-                            IconButton(
-                                onClick = { showAboutDialog = true },
-                                modifier = Modifier
-                                    .tutorialTarget("action_about")
-                                    .testTag("action_about")
-                            ) {
-                                Icon(
-                                    Icons.Default.Info,
-                                    contentDescription = stringResource(R.string.cd_info),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                )
+                    )
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = LocalKitchenTheme.current.bottomBarBorder.copy(alpha = 0.65f)
+                    )
+                }
             },
             bottomBar = {
                 NotebookBottomBar(

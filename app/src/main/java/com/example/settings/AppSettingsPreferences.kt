@@ -2,6 +2,7 @@ package com.example.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.ui.theme.KitchenTheme
 import com.example.util.RecipeCategories
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,6 +91,7 @@ object AppSettingsPreferences {
     private const val KEY_LAST_NOTIFIED_UPDATE_VERSION = "last_notified_update_version"
     private const val KEY_CUSTOM_RECIPE_CATEGORIES = "custom_recipe_categories"
     private const val KEY_LEGACY_STARTERS_PURGED_SCOPES = "legacy_starters_purged_scopes"
+    private const val KEY_KITCHEN_THEME = "kitchen_theme_code"
 
     private val _currencyFlow = MutableStateFlow(CurrencyOption.USD)
     private val _marginFlow = MutableStateFlow(0)
@@ -101,6 +103,7 @@ object AppSettingsPreferences {
     private val _hasLoggedInBeforeFlow = MutableStateFlow(false)
     private val _githubRepoFlow = MutableStateFlow("")
     private val _customRecipeCategoriesFlow = MutableStateFlow<List<String>>(emptyList())
+    private val _kitchenThemeFlow = MutableStateFlow(KitchenTheme.CLASSIC_NOTEBOOK)
 
     @Volatile
     private var initialized = false
@@ -139,6 +142,7 @@ object AppSettingsPreferences {
                     _hasLoggedInBeforeFlow.value = p.getBoolean(KEY_HAS_LOGGED_IN_BEFORE, false)
                     _githubRepoFlow.value = p.getString(KEY_GITHUB_REPO, "") ?: ""
                     _customRecipeCategoriesFlow.value = readCustomRecipeCategories(p)
+                    _kitchenThemeFlow.value = KitchenTheme.fromCode(p.getString(KEY_KITCHEN_THEME, null))
                     initialized = true
                 }
             }
@@ -247,6 +251,22 @@ object AppSettingsPreferences {
         val lang = AppLanguage.fromCode(code)
         prefs(context).edit().putString(KEY_LANGUAGE, lang.code).commit()
         _languageFlow.value = lang
+    }
+
+    fun observeKitchenTheme(context: Context): StateFlow<KitchenTheme> {
+        ensureLoaded(context)
+        return _kitchenThemeFlow.asStateFlow()
+    }
+
+    fun getKitchenTheme(context: Context): KitchenTheme {
+        ensureLoaded(context)
+        return _kitchenThemeFlow.value
+    }
+
+    fun setKitchenTheme(context: Context, theme: KitchenTheme) {
+        ensureLoaded(context)
+        prefs(context).edit().putString(KEY_KITCHEN_THEME, theme.code).commit()
+        _kitchenThemeFlow.value = theme
     }
 
     fun syncLicenseScope(context: Context, userId: String, isGuestMode: Boolean = false) {

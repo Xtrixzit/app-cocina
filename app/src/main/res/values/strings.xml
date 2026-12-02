@@ -909,4 +909,19 @@
     <string name="manage_categories_custom_section">Tus categorías personalizadas</string>
     <string name="manage_categories_empty_custom">Aún no has creado categorías personalizadas. Añade una arriba para reutilizarla siempre.</string>
     <string name="manage_categories_base_section">Categorías incluidas</string>
+
+    <!-- Culinary Themes & Typography -->
+    <string name="settings_theme_section">Tema y Tipografía de Cocina</string>
+    <string name="settings_theme_desc">Elige el estilo visual de tu recetario; cada tema transforma botones, bordes, tarjetas, fondo y tipografía al instante.</string>
+    <string name="theme_active_badge">Activo</string>
+    <string name="theme_preview_sample_title">Pasta al Limón</string>
+    <string name="theme_preview_sample_body">200 g harina · 15 min · Costo real</string>
+    <string name="theme_classic_name">Cuaderno de la Abuela</string>
+    <string name="theme_classic_desc">Notas adhesivas, cinta y trazo a mano • Caveat &amp; Patrick Hand</string>
+    <string name="theme_bistro_name">Bistró Gourmet</string>
+    <string name="theme_bistro_desc">Placas rectas y doble marco de carta • Playfair &amp; Jakarta</string>
+    <string name="theme_bakery_name">Obrador Dulce</string>
+    <string name="theme_bakery_desc">Botones píldora y costura pastel • Fredoka &amp; Nunito</string>
+    <string name="theme_chalkboard_name">Pizarra de Chef (Oscuro)</string>
+    <string name="theme_chalkboard_desc">Comandas biseladas y trazo de tiza • Bitter &amp; Work Sans</string>
 </resources>

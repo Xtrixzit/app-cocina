@@ -52,8 +52,10 @@ import com.example.data.model.ShoppingItem
 import com.example.settings.AppSettingsPreferences
 import com.example.settings.CurrencyOption
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.ui.theme.StockGreen
+import com.example.ui.theme.scaledDisplaySize
 import com.example.util.LocalizedLabels
 import com.example.util.UnitConverter
 
@@ -89,12 +91,17 @@ fun ShoppingItemCard(
 
     val estimatedRate = UnitConverter.unitCostInTargetUnit(pantryItem, item.unit)
     val estimatedCost = if (estimatedRate > 0.0) estimatedRate * item.quantity else 0.0
+    val theme = LocalKitchenTheme.current
 
     Card(
+        shape = theme.cardShape,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            .clip(theme.cardShape)
+            .sketchedBorder(
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                cornerRadiusDp = theme.defaultCornerRadiusDp
+            )
             .testTag("shopping_item_${item.id}"),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -126,7 +133,7 @@ fun ShoppingItemCard(
                         Text(
                             text = item.name,
                             fontFamily = CaveatFontFamily,
-                            fontSize = 24.sp,
+                            fontSize = scaledDisplaySize(24f),
                             fontWeight = if (item.isPurchased) FontWeight.Normal else FontWeight.Bold,
                             textDecoration = if (item.isPurchased) TextDecoration.LineThrough else TextDecoration.None,
                             color = if (item.isPurchased) {
@@ -189,7 +196,7 @@ fun ShoppingItemCard(
             ) {
                 Column {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = theme.chipShape,
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
                     ) {
                         Row(
@@ -214,7 +221,7 @@ fun ShoppingItemCard(
                                 Text(
                                     text = text,
                                     fontFamily = CaveatFontFamily,
-                                    fontSize = 19.sp,
+                                    fontSize = scaledDisplaySize(19f),
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -273,6 +280,7 @@ fun ShoppingItemCard(
                 ) {
                     FilledTonalIconButton(
                         onClick = { onAdjustQuantity(-step) },
+                        shape = theme.buttonShape,
                         modifier = Modifier
                             .size(36.dp)
                             .stampClickable { onAdjustQuantity(-step) }
@@ -291,6 +299,7 @@ fun ShoppingItemCard(
 
                     FilledTonalIconButton(
                         onClick = { onAdjustQuantity(step) },
+                        shape = theme.buttonShape,
                         modifier = Modifier
                             .size(36.dp)
                             .stampClickable { onAdjustQuantity(step) }

@@ -59,6 +59,7 @@ import com.example.ui.theme.CaveatFontFamily
 import com.example.ui.theme.CharcoalInk
 import com.example.ui.theme.CrimsonMarker
 import com.example.ui.theme.ForestGreenMarker
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.NotebookMarginRed
 import com.example.ui.theme.NotebookRuledLine
 import com.example.ui.theme.PatrickHandFontFamily
@@ -66,6 +67,7 @@ import com.example.ui.theme.PostItMint
 import com.example.ui.theme.PostItPeach
 import com.example.ui.theme.PostItSky
 import com.example.ui.theme.PostItYellow
+import com.example.ui.theme.scaledDisplaySize
 
 /**
  * Full-dashboard empty state shown when the user has neither recipes nor pantry items yet.
@@ -90,6 +92,7 @@ fun DashboardEmptyState(
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .padding(bottom = 84.dp)
     }
+    val theme = LocalKitchenTheme.current
     Column(
         modifier = containerModifier
             .testTag("dashboard_empty_state"),
@@ -99,12 +102,12 @@ fun DashboardEmptyState(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 540.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFFFFFDF7))
+                .clip(theme.cardShape)
+                .background(MaterialTheme.colorScheme.surface)
                 .sketchedBorder(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
                     strokeWidthDp = 1.8f,
-                    cornerRadiusDp = 16f
+                    cornerRadiusDp = theme.defaultCornerRadiusDp
                 )
                 .padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -117,7 +120,7 @@ fun DashboardEmptyState(
             Spacer(modifier = Modifier.height(10.dp))
 
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = theme.chipShape,
                 color = PostItMint.copy(alpha = 0.8f),
                 border = BorderStroke(1.dp, CharcoalInk.copy(alpha = 0.35f))
             ) {
@@ -146,8 +149,8 @@ fun DashboardEmptyState(
             Text(
                 text = stringResource(R.string.dashboard_empty_title),
                 fontFamily = CaveatFontFamily,
-                fontSize = 31.sp,
-                lineHeight = 34.sp,
+                fontSize = scaledDisplaySize(31f),
+                lineHeight = scaledDisplaySize(34f),
                 fontWeight = FontWeight.ExtraBold,
                 color = BlueprintNavy,
                 textAlign = TextAlign.Center
@@ -168,12 +171,12 @@ fun DashboardEmptyState(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(theme.cardShape)
                     .background(PostItYellow.copy(alpha = 0.42f))
                     .sketchedBorder(
                         color = CharcoalInk.copy(alpha = 0.45f),
                         strokeWidthDp = 1.2f,
-                        cornerRadiusDp = 10f
+                        cornerRadiusDp = theme.defaultCornerRadiusDp
                     )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -218,7 +221,7 @@ fun DashboardEmptyState(
             // Secondary action: jump directly to Pantry if desired
             OutlinedButton(
                 onClick = onGoToPantry,
-                shape = RoundedCornerShape(10.dp),
+                shape = theme.buttonShape,
                 border = BorderStroke(1.2.dp, BlueprintNavy.copy(alpha = 0.55f)),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = PostItSky.copy(alpha = 0.25f),
@@ -285,13 +288,23 @@ private fun EmptyStepRow(
 private fun EmptyKitchenNotebookIllustration(
     modifier: Modifier = Modifier
 ) {
+    val pageSurface = MaterialTheme.colorScheme.surface
+    val haloPeach = PostItPeach
+    val haloYellow = PostItYellow
+    val pageInk = CharcoalInk
+    val spineColor = BlueprintNavy
+    val marginColor = NotebookMarginRed
+    val ruledColor = NotebookRuledLine
+    val badgeMint = PostItMint
+    val spoonCrimson = CrimsonMarker
+
     Box(
         modifier = modifier.drawBehind {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        PostItPeach.copy(alpha = 0.55f),
-                        PostItYellow.copy(alpha = 0.25f),
+                        haloPeach.copy(alpha = 0.55f),
+                        haloYellow.copy(alpha = 0.25f),
                         Color.Transparent
                     ),
                     center = Offset(size.width / 2f, size.height / 2f),
@@ -313,13 +326,13 @@ private fun EmptyKitchenNotebookIllustration(
             val bookH = h * 0.58f
 
             drawRoundRect(
-                color = Color(0xFFFFFBF2),
+                color = pageSurface,
                 topLeft = Offset(bookLeft, bookTop),
                 size = Size(bookW, bookH),
                 cornerRadius = CornerRadius(10f * density, 10f * density)
             )
             drawRoundRect(
-                color = CharcoalInk.copy(alpha = 0.85f),
+                color = pageInk.copy(alpha = 0.85f),
                 topLeft = Offset(bookLeft, bookTop),
                 size = Size(bookW, bookH),
                 cornerRadius = CornerRadius(10f * density, 10f * density),
@@ -328,7 +341,7 @@ private fun EmptyKitchenNotebookIllustration(
 
             // Spine down center
             drawLine(
-                color = BlueprintNavy.copy(alpha = 0.65f),
+                color = spineColor.copy(alpha = 0.65f),
                 start = Offset(w * 0.5f, bookTop + 4f * density),
                 end = Offset(w * 0.5f, bookTop + bookH - 4f * density),
                 strokeWidth = 1.6f * density,
@@ -337,7 +350,7 @@ private fun EmptyKitchenNotebookIllustration(
 
             // Red margin and notebook lines on left page
             drawLine(
-                color = NotebookMarginRed.copy(alpha = 0.65f),
+                color = marginColor.copy(alpha = 0.65f),
                 start = Offset(bookLeft + bookW * 0.16f, bookTop + 6f * density),
                 end = Offset(bookLeft + bookW * 0.16f, bookTop + bookH - 6f * density),
                 strokeWidth = 1.2f * density
@@ -345,13 +358,13 @@ private fun EmptyKitchenNotebookIllustration(
             for (i in 1..4) {
                 val lineY = bookTop + bookH * (0.22f * i)
                 drawLine(
-                    color = NotebookRuledLine,
+                    color = ruledColor,
                     start = Offset(bookLeft + 8f * density, lineY),
                     end = Offset(w * 0.47f, lineY),
                     strokeWidth = 1.1f * density
                 )
                 drawLine(
-                    color = NotebookRuledLine,
+                    color = ruledColor,
                     start = Offset(w * 0.53f, lineY),
                     end = Offset(bookLeft + bookW - 8f * density, lineY),
                     strokeWidth = 1.1f * density
@@ -362,26 +375,26 @@ private fun EmptyKitchenNotebookIllustration(
             val badgeCenter = Offset(bookLeft + bookW - 4f * density, bookTop + 4f * density)
             val badgeRadius = 12f * density
             drawCircle(
-                color = PostItMint,
+                color = badgeMint,
                 radius = badgeRadius,
                 center = badgeCenter
             )
             drawCircle(
-                color = CharcoalInk.copy(alpha = 0.85f),
+                color = pageInk.copy(alpha = 0.85f),
                 radius = badgeRadius,
                 center = badgeCenter,
                 style = Stroke(width = 1.6f * density)
             )
             val plusArm = 5f * density
             drawLine(
-                color = CharcoalInk,
+                color = pageInk,
                 start = Offset(badgeCenter.x - plusArm, badgeCenter.y),
                 end = Offset(badgeCenter.x + plusArm, badgeCenter.y),
                 strokeWidth = 2f * density,
                 cap = StrokeCap.Round
             )
             drawLine(
-                color = CharcoalInk,
+                color = pageInk,
                 start = Offset(badgeCenter.x, badgeCenter.y - plusArm),
                 end = Offset(badgeCenter.x, badgeCenter.y + plusArm),
                 strokeWidth = 2f * density,
@@ -395,16 +408,16 @@ private fun EmptyKitchenNotebookIllustration(
             }
             drawPath(
                 path = spoonPath,
-                color = CrimsonMarker,
+                color = spoonCrimson,
                 style = Stroke(width = 2.4f * density, cap = StrokeCap.Round)
             )
             drawCircle(
-                color = PostItPeach,
+                color = haloPeach,
                 radius = 5.5f * density,
                 center = Offset(w * 0.38f, h * 0.45f)
             )
             drawCircle(
-                color = CrimsonMarker,
+                color = spoonCrimson,
                 radius = 5.5f * density,
                 center = Offset(w * 0.38f, h * 0.45f),
                 style = Stroke(width = 1.8f * density)

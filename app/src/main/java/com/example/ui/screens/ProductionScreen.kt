@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -93,12 +96,14 @@ import com.example.ui.components.PostItFilterChip
 import com.example.ui.components.notebookPaperBackground
 import com.example.ui.components.sketchedBorder
 import com.example.ui.theme.CaveatFontFamily
+import com.example.ui.theme.LocalKitchenTheme
 import com.example.ui.theme.PatrickHandFontFamily
 import com.example.ui.theme.PostItMint
 import com.example.ui.theme.PostItPeach
 import com.example.ui.theme.PostItYellow
 import com.example.ui.theme.StockGreen
 import com.example.ui.theme.StockRed
+import com.example.ui.theme.scaledDisplaySize
 import com.example.util.ImageUtils
 import com.example.util.LocalizedLabels
 import com.example.util.RecipeCategories
@@ -202,17 +207,23 @@ fun ProductionScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item(key = "prod_picker_controls") {
+                        val theme = LocalKitchenTheme.current
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Box(
                                 modifier = Modifier
                                     .padding(vertical = 4.dp)
-                                    .sketchedBorder(color = MaterialTheme.colorScheme.onSurface, strokeWidthDp = 2f)
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), theme.cardShape)
+                                    .sketchedBorder(
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                        strokeWidthDp = 2f,
+                                        cornerRadiusDp = theme.defaultCornerRadiusDp
+                                    )
                                     .padding(horizontal = 14.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = stringResource(R.string.prod_header),
                                     fontFamily = CaveatFontFamily,
-                                    fontSize = 28.sp,
+                                    fontSize = scaledDisplaySize(28f),
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.secondary
                                 )
@@ -226,34 +237,48 @@ fun ProductionScreen(
                                 modifier = Modifier.padding(vertical = 4.dp)
                             )
 
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = {
-                                    Text(
-                                        stringResource(R.string.prod_search_hint),
-                                        fontFamily = PatrickHandFontFamily,
-                                        fontSize = 16.sp
-                                    )
-                                },
-                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                trailingIcon = {
-                                    if (searchQuery.isNotBlank()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
-                                        }
-                                    }
-                                },
-                                singleLine = true,
+                            Surface(
+                                shape = theme.cardShape,
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp)
                                     .sketchedBorder(
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                                        strokeWidthDp = 1.2f
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                        strokeWidthDp = 1.4f,
+                                        cornerRadiusDp = theme.defaultCornerRadiusDp
                                     )
-                                    .testTag("production_search_recipe")
-                            )
+                            ) {
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = {
+                                        Text(
+                                            stringResource(R.string.prod_search_hint),
+                                            fontFamily = PatrickHandFontFamily,
+                                            fontSize = 16.sp
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                    trailingIcon = {
+                                        if (searchQuery.isNotBlank()) {
+                                            IconButton(onClick = { searchQuery = "" }) {
+                                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.action_clear))
+                                            }
+                                        }
+                                    },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedContainerColor = Color.Transparent,
+                                        unfocusedContainerColor = Color.Transparent
+                                    ),
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("production_search_recipe")
+                                )
+                            }
 
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -314,11 +339,17 @@ fun ProductionScreen(
                                     selectedIngredientInputUnit = firstIng?.unit ?: "g"
                                 }
 
+                                val prodTheme = LocalKitchenTheme.current
                                 Card(
+                                    shape = prodTheme.cardShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), strokeWidthDp = 1.6f)
+                                        .clip(prodTheme.cardShape)
+                                        .sketchedBorder(
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                            strokeWidthDp = 1.6f,
+                                            cornerRadiusDp = prodTheme.defaultCornerRadiusDp
+                                        )
                                         .clickable(onClick = selectThisRecipe)
                                         .testTag("production_recipe_item_${recipe.id}"),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -341,8 +372,11 @@ fun ProductionScreen(
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
                                                 .size(60.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                                                .clip(prodTheme.photoFrameShape)
+                                                .sketchedBorder(
+                                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                                                    cornerRadiusDp = prodTheme.defaultCornerRadiusDp
+                                                )
                                         )
 
                                         Spacer(modifier = Modifier.width(12.dp))
@@ -351,7 +385,7 @@ fun ProductionScreen(
                                             Text(
                                                 text = recipe.title,
                                                 fontFamily = CaveatFontFamily,
-                                                fontSize = 22.sp,
+                                                fontSize = scaledDisplaySize(22f),
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.secondary
                                             )
@@ -401,7 +435,7 @@ fun ProductionScreen(
                                 Text(
                                     text = stringResource(R.string.prod_history_title, recentLogs.size),
                                     fontFamily = CaveatFontFamily,
-                                    fontSize = 24.sp,
+                                    fontSize = scaledDisplaySize(24f),
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.secondary
                                 )
@@ -426,10 +460,16 @@ fun ProductionScreen(
                                     SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault()).format(d)
                                 } ?: ""
 
+                                val histTheme = LocalKitchenTheme.current
                                 Card(
+                                    shape = histTheme.cardShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), strokeWidthDp = 1.2f),
+                                        .sketchedBorder(
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                            strokeWidthDp = 1.2f,
+                                            cornerRadiusDp = histTheme.defaultCornerRadiusDp
+                                        ),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                                 ) {
                                     Row(
@@ -443,7 +483,7 @@ fun ProductionScreen(
                                             Text(
                                                 text = log.recipeTitle,
                                                 fontFamily = CaveatFontFamily,
-                                                fontSize = 21.sp,
+                                                fontSize = scaledDisplaySize(21f),
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.secondary
                                             )
@@ -564,26 +604,38 @@ fun ProductionScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item(key = "prod_calc_header") {
+                        val calcTheme = LocalKitchenTheme.current
                         Box(
                             modifier = Modifier
                                 .padding(vertical = 2.dp)
-                                .sketchedBorder(color = MaterialTheme.colorScheme.onSurface, strokeWidthDp = 2f)
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), calcTheme.cardShape)
+                                .sketchedBorder(
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                    strokeWidthDp = 2f,
+                                    cornerRadiusDp = calcTheme.defaultCornerRadiusDp
+                                )
                                 .padding(horizontal = 14.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.prod_header),
                                 fontFamily = CaveatFontFamily,
-                                fontSize = 28.sp,
+                                fontSize = scaledDisplaySize(28f),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.secondary
                             )
                         }
                     }
                     item {
+                        val calcCardTheme = LocalKitchenTheme.current
                         Card(
+                            shape = calcCardTheme.cardShape,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), strokeWidthDp = 1.6f),
+                                .sketchedBorder(
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                    strokeWidthDp = 1.6f,
+                                    cornerRadiusDp = calcCardTheme.defaultCornerRadiusDp
+                                ),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                         ) {
                             Row(
@@ -609,8 +661,11 @@ fun ProductionScreen(
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .size(54.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .sketchedBorder(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                            .clip(calcCardTheme.photoFrameShape)
+                                            .sketchedBorder(
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                                cornerRadiusDp = calcCardTheme.defaultCornerRadiusDp
+                                            )
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
 
@@ -618,7 +673,7 @@ fun ProductionScreen(
                                         Text(
                                             text = recipe.title,
                                             fontFamily = CaveatFontFamily,
-                                            fontSize = 24.sp,
+                                            fontSize = scaledDisplaySize(24f),
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.secondary
                                         )
